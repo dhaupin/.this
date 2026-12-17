@@ -252,3 +252,9 @@ Fixtures: default carrier (`.git/`, `.agents/`, `.gitignore`) passes; a declared
 ## 2026-12-22 - `this.json` name check
 
 `this.json` is not an npm or PyPI package (both 404). GitHub code search's ~10k filename hits are almost all suffix matches (`buythis.json`, `jiathis.json`, `pagespeedThis.json`); exact `this.json` appeared 16 times in the first 500 hits, all data files for the word "this" (dictionaries, recipes), not a tool config. Web search returns dictionary pages. The name stays; the `spec` field makes the file self-identifying.
+
+## 2026-12-17 - `this:unclaimed` is a non-addressable sentinel URI, distinct from identity
+
+Issue #6 caught that §15.1 said an unclaimed tree "reports as `this:unclaimed`" without defining the string as a URI or specifying how it relates to `this:sha256:<content root>`, leaving tools free to invent incompatible formats (`this:unclaimed:<root>`, omitting `identity`, or treating `this:unclaimed` as addressable).
+
+Defined in §15.1 and tightened in `kinds/claim.schema.json`: `this:sha256:<content root>` (`^this:sha256:[a-f0-9]{64}$`) is the canonical, addressable identity URI present from birth; `this:unclaimed` is the exact, parameterless sentinel URI under the `this:` scheme representing an absent name (`@scope/name`), never the identity. Tools report both separately (`name: this:unclaimed`, `identity: this:sha256:<content root>`), never fuse them, and refuse `this:unclaimed` wherever an identity, claim name, or target is required.

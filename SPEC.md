@@ -326,6 +326,8 @@ Every `.this/` has an identity from birth, whether or not anyone names it:
 
     identity = this:sha256:<content root>
 
+`<content root>` is the 64-character lowercase hexadecimal SHA-256 digest (`^this:sha256:[a-f0-9]{64}$`):
+
 The **content root** is a Merkle hash over the manifest and the declared records, and it **excludes `local/`, `util/`, `claim` records, and nested containers**:
 
     contentRoot = sha256( manifest.sha256 ||
@@ -338,7 +340,14 @@ Excluding `local/` is the whole property, not a detail: a root that includes mac
 
 A **nested container** is a directory inside a state that contains its own `this.json`. It is excluded for the same reason a claim is: a tree is not content. The outer tree references its identity (§11); it does not absorb its bytes. Including a nested tree would make the outer root move whenever the inner changed, which is exactly the drift the exclusion prevents.
 
-A **name** is a claim layered on the identity: `@scope/name`. A tree without a claim reports as `this:unclaimed` and is still addressable by identity. That is what capture means - the tree was never invisible.
+A **name** is a claim layered on the identity: `@scope/name`. A tree without a claim in the resolved registry reports its name as `this:unclaimed` while remaining addressable by `identity`. That is what capture means - the tree was never invisible.
+
+**The `this:` URI forms and their relationship:**
+
+- **`this:sha256:<content root>`** is the tree's **identity URI** - always derived, always present, and the canonical addressable identifier for the tree.
+- **`this:unclaimed`** is a **reserved sentinel URI** under the `this:` scheme: the exact, parameterless literal string `this:unclaimed`, with no digest, suffix, query, or fragment.
+- **`this:unclaimed` stands in for the absent name, never the identity.** Tools report the two separately (`name` as `this:unclaimed`, `identity` as `this:sha256:<content root>`) and never fuse them (never `this:unclaimed:<root>` or `this:unclaimed/sha256:<root>`) or replace `identity` with `this:unclaimed`.
+- **`this:unclaimed` is non-addressable.** It identifies no tree and is invalid wherever an identity or claim name is required: as a claim's `subject` (`this_name_invalid`), as `meta.identity` (`this_schema_invalid`), in a registry `index.json` entry, or as a target in `refs` or node declarations (`this_ref_unresolved`, `this_node_unresolved`). Every citation of an unclaimed tree addresses `this:sha256:<content root>`.
 
 ### 15.2 The claim record
 
