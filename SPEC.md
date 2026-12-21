@@ -136,6 +136,18 @@ Five, not more. A new need either fits one of these or it is not this spec's bus
 
 Two records may not share an id (`this_duplicate_id`). Identity is content-addressed, so a duplicate is either a copy that should be a reference or a collision that should stop the build.
 
+### 6.1 Body-addressed records
+
+Most records name bytes that live elsewhere. Three kinds carry their own body as the payload: `tombstone` (§9), `receipt` (§8) and `claim` (§15.2). There is no subject payload to hash, so `payload.sha256` is the hash of the **record body**.
+
+The structural test is the path: when `payload.location` names the record file itself, the record is body-addressed. The body is the record object without `id` and `payload`. Its canonical form is JSON with object keys sorted byte-wise at every level, no insignificant whitespace, arrays in order, and `null` preserved; the hash is the SHA-256 of those UTF-8 bytes.
+
+    body   = record - { id, payload }
+    digest = hex(sha256(canonicalJSON(body)))
+    id     = "sha256:" + digest + ":" + kind
+
+A verifier re-canonicalises the body. A body that no longer hashes to `payload.sha256` is `this_stale`, exactly like a payload that drifted. Without this rule the spec's own claim and tombstone examples can never verify: their payload is their body, and hashing the file bytes would have to include the hash being computed.
+
 ## 7. Lifecycle
 
 **put -> resolve -> verify.**
@@ -164,6 +176,7 @@ Every state change that matters produces a receipt: who, what, when, from where,
 - A promotion without a receipt is refused (`this_receipt_missing`).
 - Receipts are append-only; a correction is another receipt.
 - A receipt names the hash of what it moved, so the claim and the bytes can be checked against each other.
+- A receipt is body-addressed (§6.1): its payload is its own body, canonicalised, so it verifies without a second file.
 
 This is the audit spine. "Who put this here" is the first question an operator asks and the one most tools cannot answer.
 
@@ -177,7 +190,7 @@ A content-addressed store has no version history, so deletion cannot be a new ve
                    "location": "private/tombstones/keystone.json" },
       "meta": { "reason": "superseded by keystone-2" } }
 
-`tombstone` is a reserved kind every tree declares. Its identity hashes the tombstone body rather than a subject payload, because there is no payload - that is the one exception to rule 3, and it is why a tombstone is a record of absence rather than a record of a thing.
+`tombstone` is a reserved kind every tree declares. Its identity hashes the tombstone body rather than a subject payload, because there is no payload - that is the exception to rule 3 it shares with `receipt` and `claim` (§6.1), and it is why a tombstone is a record of absence rather than a record of a thing.
 
 A subject with a tombstone is **deleted**. A subject that is merely absent is **unresolved**. Those are different facts and must not be reported as each other.
 
@@ -304,14 +317,15 @@ Every `.this/` has an identity from birth, whether or not anyone names it:
 
     identity = this:sha256:<content root>
 
-The **content root** is a Merkle hash over the manifest and the declared records, and it **excludes `local/` and `util/`**:
+The **content root** is a Merkle hash over the manifest and the declared records, and it **excludes `local/`, `util/` and `claim` records**:
 
     contentRoot = sha256( manifest.sha256 ||
-                          sort( kind + ":" + subject + ":" + payload.sha256 for every record ) )
+                          sort( kind + ":" + subject + ":" + payload.sha256
+                                for every record except a claim ) )
 
 Triples sort byte-wise and identical triples are deduplicated, so a record that appears twice contributes once; a subject with two payloads contributes two triples and therefore a different root.
 
-Excluding `local/` is the whole property, not a detail: a root that includes machine-local content changes per machine, which would make every claim unverifiable. `util/` is excluded for the same reason - tooling is not content.
+Excluding `local/` is the whole property, not a detail: a root that includes machine-local content changes per machine, which would make every claim unverifiable. `util/` is excluded for the same reason - tooling is not content. A **claim is excluded because a name is not content**: if naming a tree moved its root, the identity recorded in the claim would be wrong the moment the claim was written, and every claimed tree would be `this_identity_drift` on the next read. Excluding claims is what makes "the identity never changes" true.
 
 A **name** is a claim layered on the identity: `@scope/name`. A tree without a claim reports as `this:unclaimed` and is still addressable by identity. That is what capture means - the tree was never invisible.
 
@@ -319,7 +333,7 @@ A **name** is a claim layered on the identity: `@scope/name`. A tree without a c
 
     { "id": "sha256:...:claim", "kind": "claim", "subject": "@dhaupin/keystone",
       "producer": "this-core 3.0.0", "at": "...",
-      "payload": { "sha256": "...", "location": "private/claims/@dhaupin/keystone.json" },
+      "payload": { "sha256": "...", "location": "private/claims/dhaupin/keystone/1.json" },
       "meta": { "identity": "this:sha256:...", "claimant": "dhaupin",
                 "proof": { "kind": "repo", "ref": "dhaupin/keystone@main" },
                 "supersedes": null } }
@@ -327,6 +341,7 @@ A **name** is a claim layered on the identity: `@scope/name`. A tree without a c
 - A claim maps a **name** to an **identity**. The identity never changes; a name may be re-pointed, and every re-point is another claim with `supersedes` set, so the history of a name is legible.
 - `proof.kind` is one of `repo`, `signed`, `hosted`, `none`. The spec defines the kinds; the registry decides which it accepts. `none` is legal, and a registry that accepts it is stating that it does not verify.
 - A claim is a record: content-addressed, append-only, verifiable offline.
+- A claim is body-addressed (§6.1): `payload.sha256` is the hash of its canonical body. Each claim is its own record, so a supersede appends `2.json`, `3.json` - it never overwrites the claim it replaces.
 
 ### 15.3 The registry is an ordered claim list
 

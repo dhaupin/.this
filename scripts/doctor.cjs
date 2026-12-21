@@ -4,11 +4,24 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { validate } = require('./schema.cjs');
+const { lintRecord } = require('./secrets.cjs');
+const { bodySha } = require('./canonical.cjs');
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const STATES = ['public', 'staging', 'private', 'local'];
 const ALLOWED = new Set(['spec', 'states', 'kinds', 'dialects', 'taxonomy', 'forges', 'roles', 'shards', 'registry']);
 const RECORD_FIELDS = ['id', 'kind', 'subject', 'producer', 'at', 'payload'];
+
+function findSchema(root, rel) {
+  if (typeof rel !== 'string') return null;
+  for (const p of [path.join(root, rel), path.join(root, '..', rel)]) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+const jsonPointer = (p) => (p === '$' ? '' : '#' + p.slice(2));
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -31,18 +44,35 @@ function doctor(root) {
   try { m = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); }
   catch (e) { add('this_schema_invalid', 'this.json', 'unparseable: ' + e.message); return { found, fatal: true }; }
 
-  for (const k of Object.keys(m)) if (!ALLOWED.has(k)) add('this_schema_invalid', 'this.json', `unknown field: ${k}`);
-  if (typeof m.spec !== 'string') add('this_schema_invalid', 'this.json', 'spec is required');
-  if (!m.kinds || typeof m.kinds !== 'object' || !Object.keys(m.kinds).length) add('this_schema_invalid', 'this.json', 'kinds is required');
-  if (m.states && (!Array.isArray(m.states) || m.states.some((s) => !STATES.includes(s)))) add('this_schema_invalid', 'this.json', 'states must be a subset of the four states');
+  const manifestSchemaPath = findSchema(root, 'kinds/manifest.schema.json');
+  let manifestSchema = null;
+  if (manifestSchemaPath) {
+    try { manifestSchema = JSON.parse(fs.readFileSync(manifestSchemaPath, 'utf8')); }
+    catch (e) { add('this_schema_invalid', 'kinds/manifest.schema.json', 'unparseable: ' + e.message); }
+  }
+  if (manifestSchema) {
+    for (const e of validate(manifestSchema, m)) add('this_schema_invalid', 'this.json' + jsonPointer(e.path), e.message);
+  } else {
+    for (const k of Object.keys(m)) if (!ALLOWED.has(k)) add('this_schema_invalid', 'this.json', `unknown field: ${k}`);
+    if (typeof m.spec !== 'string') add('this_schema_invalid', 'this.json', 'spec is required');
+    if (m.states && (!Array.isArray(m.states) || m.states.some((s) => !STATES.includes(s)))) add('this_schema_invalid', 'this.json', 'states must be a subset of the four states');
+  }
+  if (!manifestSchema && (!m.kinds || typeof m.kinds !== 'object' || !Object.keys(m.kinds).length)) {
+    add('this_schema_invalid', 'this.json', 'kinds is required');
+  }
 
   const kinds = m.kinds || {};
+  const kindSchema = new Map();
   for (const [name, def] of Object.entries(kinds)) {
     if (!def || typeof def !== 'object') { add('this_schema_invalid', `this.json#kinds.${name}`, 'kind must be an object'); continue; }
-    if (typeof def.purpose !== 'string' || !def.purpose.trim()) add('this_schema_invalid', `this.json#kinds.${name}`, 'purpose is required');
-    if (typeof def.schema !== 'string') { add('this_schema_invalid', `this.json#kinds.${name}`, 'schema is required'); continue; }
-    const candidates = [path.join(root, def.schema), path.join(root, '..', def.schema)];
-    if (!candidates.some((p) => fs.existsSync(p))) add('this_schema_invalid', `this.json#kinds.${name}`, `schema not found: ${def.schema}`);
+    if (!manifestSchema) {
+      if (typeof def.purpose !== 'string' || !def.purpose.trim()) add('this_schema_invalid', `this.json#kinds.${name}`, 'purpose is required');
+      if (typeof def.schema !== 'string') add('this_schema_invalid', `this.json#kinds.${name}`, 'schema is required');
+    }
+    if (typeof def.schema !== 'string') continue;
+    const found = findSchema(root, def.schema);
+    if (!found) add('this_schema_invalid', `this.json#kinds.${name}`, `schema not found: ${def.schema}`);
+    else kindSchema.set(name, found);
   }
   if (!kinds.tombstone) add('this_kind_undeclared', 'this.json#kinds', 'the reserved kind tombstone must be declared');
 
@@ -91,12 +121,24 @@ function doctor(root) {
       try { r = JSON.parse(fs.readFileSync(file, 'utf8')); }
       catch (e) { add('this_schema_invalid', rel, 'unparseable: ' + e.message); continue; }
       if (rel.endsWith('/snapshot.json')) {
-        for (const f of ['kind', 'subject', 'capturedFrom']) if (!r[f]) add('this_schema_invalid', rel, `snapshot.json missing ${f}`);
         if (!r.payload || !r.payload.sha256) add('this_schema_invalid', rel, 'snapshot.json missing payload.sha256');
+        if (!kindSchema.has(r.kind)) {
+          if (!r.meta || !r.meta.capturedFrom) add('this_schema_invalid', rel, 'snapshot.json missing meta.capturedFrom');
+          if (!r.meta || !r.meta.takenAt) add('this_schema_invalid', rel, 'snapshot.json missing meta.takenAt');
+        }
       }
       if (!r.kind) { add('this_schema_invalid', rel, 'not a record: no kind'); continue; }
-      for (const f of RECORD_FIELDS) if (!r[f]) add('this_schema_invalid', rel, `missing ${f}`);
+      const schemaPath = kindSchema.get(r.kind);
+      if (schemaPath) {
+        let schema;
+        try { schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8')); }
+        catch (e) { add('this_schema_invalid', schemaPath, 'unparseable schema: ' + e.message); schema = null; }
+        if (schema) for (const e of validate(schema, r)) add('this_schema_invalid', rel + jsonPointer(e.path), e.message);
+      } else {
+        for (const f of RECORD_FIELDS) if (!r[f]) add('this_schema_invalid', rel, `missing ${f}`);
+      }
       if (!kinds[r.kind]) add('this_kind_undeclared', rel, `kind not declared: ${r.kind}`);
+      for (const s of lintRecord(r)) add('this_secret_in_record', `${rel}#${s.path}`, s.reason);
       if (r.meta && r.kind === 'grant') {
         if (r.meta.revoked === true) add('this_grant_revoked', rel, 'grant is revoked');
         if (r.meta.expires && Date.parse(r.meta.expires) < Date.now()) add('this_grant_expired', rel, `grant expired at ${r.meta.expires}`);
@@ -110,10 +152,17 @@ function doctor(root) {
         if (r.id !== expected) add('this_schema_invalid', rel, `id does not match payload and kind (expected ${expected})`);
         if (ids.has(r.id)) add('this_duplicate_id', rel, `id already used by ${ids.get(r.id)}`);
         else { ids.set(r.id, rel); idState.set(r.id, st); }
-        if (r.payload.location) {
+        if (r.payload.location && !/^[a-z][a-z0-9+.-]*:\/\//i.test(r.payload.location)) {
+          // An absolute URI names bytes this tree does not hold; the doctor is
+          // offline, so it cannot verify it and must not call it missing.
           const loc = path.join(root, r.payload.location);
           if (!fs.existsSync(loc)) add('this_payload_missing', rel, `payload not found: ${r.payload.location}`);
-          else if (sha(fs.readFileSync(loc)) !== r.payload.sha256) add('this_stale', rel, 'payload no longer matches payload.sha256');
+          else if (path.resolve(loc) === path.resolve(file)) {
+            // The payload is the record's own body (claim, tombstone, receipt).
+            if (bodySha(r) !== r.payload.sha256) add('this_stale', rel, 'record body no longer matches payload.sha256');
+          } else if (sha(fs.readFileSync(loc)) !== r.payload.sha256) {
+            add('this_stale', rel, 'payload no longer matches payload.sha256');
+          }
         }
       }
       for (const ref of r.refs || []) refs.push({ rel, id: ref.id, state: st });

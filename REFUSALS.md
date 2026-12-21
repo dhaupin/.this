@@ -7,15 +7,15 @@ Every refusal in `SPEC.md` §18, with one of two statuses and the reason.
 
 The rule this file exists to enforce: **a code is either thrown by code here, or it says who throws it.** Silence is not a status. `scripts/check-coverage.cjs` fails if a code is missing, duplicated, invented, or if an `implemented` row names a script that does not exist.
 
-Current: **19 implemented, 24 adopter-enforced, 43 total.**
+Current: **20 implemented, 23 adopter-enforced, 43 total.**
 
 | code | status | where | why |
 | --- | --- | --- | --- |
 | `this_kind_undeclared` | implemented | scripts/doctor.cjs | a record's kind is not in the manifest |
-| `this_schema_invalid` | implemented | scripts/doctor.cjs, scripts/registry.cjs | manifest shape, record shape, chain shape |
+| `this_schema_invalid` | implemented | scripts/doctor.cjs, scripts/registry.cjs | manifest, record and chain shape, validated against the declared schema |
 | `this_payload_missing` | implemented | scripts/doctor.cjs | a record names bytes that are not there |
 | `this_ref_unresolved` | implemented | scripts/doctor.cjs | a ref target is not in the tree |
-| `this_stale` | implemented | scripts/doctor.cjs | a payload no longer hashes to its record |
+| `this_stale` | implemented | scripts/doctor.cjs | a payload, or a body-addressed record's canonical body, no longer hashes to its record |
 | `this_stale_write` | adopter | write path | needs the principal and the expected hash at write time; this-core or a gate |
 | `this_branch_write_main` | adopter | write path | a write targeting staging/main is only visible to the writer |
 | `this_ref_staging` | implemented | scripts/doctor.cjs | a blessed record references a record that lives in staging |
@@ -37,7 +37,7 @@ Current: **19 implemented, 24 adopter-enforced, 43 total.**
 | `this_fork_point_unknown` | adopter | forge | a fork from a hash that is not there |
 | `this_alias_read_only` | adopter | write path | a write through a read-only alias |
 | `this_alias_cycle` | implemented | scripts/doctor.cjs | an alias points at an alias |
-| `this_secret_in_record` | adopter | lint, next pass | three passes specified in section 16.2 |
+| `this_secret_in_record` | implemented | scripts/secrets.cjs | three passes: known prefix, entropy, name shape (§16.2) |
 | `this_unsatisfied` | adopter | adopter gate | a declared obligation is not met |
 | `this_name_invalid` | implemented | scripts/registry.cjs | a claim name breaks the pattern |
 | `this_name_taken` | implemented | scripts/registry.cjs | a second claim without a valid supersede |
@@ -61,4 +61,4 @@ An `implemented` row is a claim a stranger can check: run `node scripts/doctor.c
 
 ## The next pass
 
-The `doctor, next pass` rows are the cheapest remaining work: `this_ref_staging`, `this_record_missing`, `this_dialect_reserved`, `this_origin_drift`, `this_identity_drift`, `this_role_unknown`, `this_grant_expired`, `this_grant_revoked`, `this_escalation_expired`, `this_escalation_scope`, and `this_secret_in_record`. Each is a file check with no runtime dependency, and each moves a row from `adopter` to `implemented` with a fixture.
+The `doctor, next pass` rows are the cheapest remaining work: `this_record_missing`, `this_origin_drift`, `this_identity_drift`, and `this_escalation_scope`. Each is a file check with no runtime dependency, and each moves a row from `adopter` to `implemented` with a fixture. `this_secret_in_record` moved off this list when `scripts/secrets.cjs` landed; `this_ref_staging`, `this_dialect_reserved`, `this_role_unknown`, `this_grant_expired`, `this_grant_revoked` and `this_escalation_expired` already have.

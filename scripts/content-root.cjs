@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // The registry identity: a Merkle root over the manifest and the declared records.
 // local/ and util/ are excluded - a root that includes machine-local content
-// changes per machine and would make every claim unverifiable.
+// changes per machine and would make every claim unverifiable. Claims are excluded
+// for the same reason: naming a tree must not change what the tree is, or every
+// claim is drifted the moment it is written.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -28,6 +30,7 @@ function triples(root) {
       try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { continue; }
       if (j && typeof j.kind === 'string' && typeof j.subject === 'string' &&
           j.payload && typeof j.payload.sha256 === 'string') {
+        if (j.kind === 'claim') continue;
         found.push(`${j.kind}:${j.subject}:${j.payload.sha256}`);
       }
     }

@@ -47,5 +47,15 @@ put(d, 'private/k/brain/one.json', rec('brain', 'one', 'aaa'));
 put(d, 'private/k/receipt/one.json', rec('receipt', 'one', 'aaa'));
 assert.notStrictEqual(contentRoot(d), contentRoot(c), 'kind is part of identity');
 
-for (const dir of [a, b, c, d]) fs.rmSync(dir, { recursive: true, force: true });
-console.log('CONTENT ROOT TEST: PASS (4 vectors: local excluded, record changes root, dedupe, kind-scoped)');
+// 5. a claim is a name, not content - naming must not move the identity
+const e = mk();
+put(e, 'this.json', manifest);
+put(e, 'private/keystone/brain/keystone.json', rec('brain', 'keystone', 'aaa'));
+const beforeClaim = contentRoot(e);
+put(e, 'private/claims/dhaupin/keystone/1.json', { id: 'sha256:ccc:claim', kind: 'claim',
+  subject: '@dhaupin/keystone', producer: 'test', at: '2026-12-05T00:00:00Z',
+  payload: { sha256: 'ccc', location: 'private/claims/dhaupin/keystone/1.json' } });
+assert.strictEqual(contentRoot(e), beforeClaim, 'a claim must not change the content root');
+
+for (const dir of [a, b, c, d, e]) fs.rmSync(dir, { recursive: true, force: true });
+console.log('CONTENT ROOT TEST: PASS (5 vectors: local excluded, record changes root, dedupe, kind-scoped, claim excluded)');

@@ -121,5 +121,86 @@ put(expired_esc, 'private/k/escalation/e.json', JSON.stringify({ id: `sha256:${s
 put(expired_esc, 'private/k/e.bin', 'e');
 assert.strictEqual(run(expired_esc), 1, 'an expired escalation must fail');
 
-for (const d of [clean, stale, undeclared, missingSchema, aliasOk, aliasMissing, aliasChain, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc]) fs.rmSync(d, { recursive: true, force: true });
-console.log('DOCTOR TEST: PASS (14 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation)');
+// Schema validation: the doctor now enforces kinds/*.schema.json, not a hand-rolled
+// subset. These cases use the real schemas, so a loosening of either would show up.
+const realSchema = (name) => fs.readFileSync(path.join(__dirname, '..', 'kinds', name), 'utf8');
+const mkSchemaTree = () => {
+  const d = mkTree();
+  put(d, 'kinds/brain.schema.json', realSchema('brain.schema.json'));
+  put(d, 'kinds/tombstone.schema.json', realSchema('tombstone.schema.json'));
+  put(d, 'kinds/grant.schema.json', realSchema('grant.schema.json'));
+  put(d, 'kinds/escalation.schema.json', realSchema('escalation.schema.json'));
+  return d;
+};
+const schemaRecord = (extra = {}) => JSON.stringify({ id: `sha256:${sha('sb')}:brain`,
+  kind: 'brain', subject: 'one', producer: 'test', at: '2026-12-05T00:00:00Z',
+  payload: { sha256: sha('sb'), location: 'private/k/sb.bin' },
+  meta: { encrypted: true }, ...extra });
+
+const schemaOk = mkSchemaTree();
+put(schemaOk, 'private/k/brain/one.json', schemaRecord());
+put(schemaOk, 'private/k/sb.bin', 'sb');
+assert.strictEqual(run(schemaOk), 0, 'a schema-valid record must pass');
+
+const schemaMissingMeta = mkSchemaTree();
+put(schemaMissingMeta, 'private/k/brain/one.json', schemaRecord({ meta: {} }));
+put(schemaMissingMeta, 'private/k/sb.bin', 'sb');
+assert.strictEqual(run(schemaMissingMeta), 1, 'a record missing a schema requirement must fail');
+
+const schemaExtraField = mkSchemaTree();
+put(schemaExtraField, 'private/k/brain/one.json', schemaRecord({ note: 'not in the schema' }));
+put(schemaExtraField, 'private/k/sb.bin', 'sb');
+assert.strictEqual(run(schemaExtraField), 1, 'a record with an undeclared field must fail');
+
+const badManifest = mkTree();
+put(badManifest, 'kinds/manifest.schema.json', realSchema('manifest.schema.json'));
+put(badManifest, 'this.json', JSON.stringify({ spec: '3.0.0', mystery: true,
+  kinds: { brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
+           tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' } } }));
+put(badManifest, 'kinds/brain.schema.json', '{}'); put(badManifest, 'kinds/tombstone.schema.json', '{}');
+assert.strictEqual(run(badManifest), 1, 'a manifest with an unknown field must fail its schema');
+
+const secretOk = mkSchemaTree();
+put(secretOk, 'private/k/brain/one.json', schemaRecord({ meta: { encrypted: true, secretRef: { kind: 'env', ref: 'KEYSTONE_PASSWORD' } } }));
+put(secretOk, 'private/k/sb.bin', 'sb');
+assert.strictEqual(run(secretOk), 0, 'a record that references a secret must pass');
+
+const secretPrefix = mkSchemaTree();
+put(secretPrefix, 'private/k/brain/one.json', schemaRecord({ meta: { encrypted: true, note: 'ghp_' + 'a'.repeat(36) } }));
+put(secretPrefix, 'private/k/sb.bin', 'sb');
+assert.strictEqual(run(secretPrefix), 1, 'a token-shaped value must fail');
+
+const secretName = mkSchemaTree();
+put(secretName, 'private/k/brain/one.json', schemaRecord({ meta: { encrypted: true, password: 'hunter2' } }));
+put(secretName, 'private/k/sb.bin', 'sb');
+assert.strictEqual(run(secretName), 1, 'a value under a name-shaped key must fail');
+
+// A body-addressed record (claim, tombstone, receipt) hashes its own body, so the
+// doctor must re-canonicalise the body rather than hash the file bytes.
+const { bodySha } = require('./canonical.cjs');
+const bodyTree = mkSchemaTree();
+put(bodyTree, 'this.json', JSON.stringify({ spec: '3.0.0', kinds: {
+  brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
+  tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' },
+  claim: { purpose: 'a name claimed for an identity', schema: 'kinds/claim.schema.json' } } }));
+put(bodyTree, 'kinds/claim.schema.json', realSchema('claim.schema.json'));
+const claimRecord = { kind: 'claim', subject: '@dhaupin/keystone', producer: 'test',
+  at: '2026-12-05T00:00:00Z', meta: { identity: 'this:sha256:' + 'd'.repeat(64), claimant: 'dhaupin',
+    proof: { kind: 'none', ref: null }, supersedes: null } };
+claimRecord.payload = { sha256: bodySha(claimRecord), location: 'private/claims/dhaupin/keystone/1.json' };
+claimRecord.id = `sha256:${claimRecord.payload.sha256}:claim`;
+put(bodyTree, claimRecord.payload.location, JSON.stringify(claimRecord));
+assert.strictEqual(run(bodyTree), 0, 'a body-addressed claim must verify');
+claimRecord.meta.claimant = 'mallory';
+put(bodyTree, claimRecord.payload.location, JSON.stringify(claimRecord));
+assert.strictEqual(run(bodyTree), 1, 'an edited claim body must be stale');
+
+// An absolute URI is bytes this tree does not hold. The doctor is offline, so it
+// must not report the payload as missing.
+const remotePayload = mkSchemaTree();
+put(remotePayload, 'private/k/brain/one.json', schemaRecord({ payload: {
+  sha256: sha('sb'), mediaType: 'image/svg+xml', location: 'https://example.com/keystone.svg' } }));
+assert.strictEqual(run(remotePayload), 0, 'a remote payload must not be called missing');
+
+for (const d of [clean, stale, undeclared, missingSchema, aliasOk, aliasMissing, aliasChain, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, remotePayload]) fs.rmSync(d, { recursive: true, force: true });
+console.log('DOCTOR TEST: PASS (24 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, remote payload)');

@@ -5,11 +5,19 @@ const os = require('os');
 const path = require('path');
 const assert = require('assert');
 const reg = path.join(__dirname, 'registry.cjs');
+const doctor = path.join(__dirname, 'doctor.cjs');
+const { contentRoot } = require('./content-root.cjs');
 const run = (args) => { try { return { code: 0, out: execFileSync(process.execPath, [reg, ...args], { stdio: 'pipe' }).toString() }; } catch (e) { return { code: e.status, out: (e.stderr || '').toString() }; } };
+const runDoctor = (root) => { try { execFileSync(process.execPath, [doctor, root], { stdio: 'pipe' }); return 0; } catch (e) { return e.status; } };
 const tree = () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'reg-'));
-  fs.writeFileSync(path.join(d, 'this.json'), JSON.stringify({ spec: '3.0.0', kinds: { tombstone: { purpose: 'x', schema: 'k.json' } } }));
-  fs.writeFileSync(path.join(d, 'k.json'), '{}');
+  fs.mkdirSync(path.join(d, 'kinds'));
+  for (const k of ['tombstone', 'claim']) {
+    fs.copyFileSync(path.join(__dirname, '..', 'kinds', `${k}.schema.json`), path.join(d, 'kinds', `${k}.schema.json`));
+  }
+  fs.writeFileSync(path.join(d, 'this.json'), JSON.stringify({ spec: '3.0.0', kinds: {
+    tombstone: { purpose: 'a deleted subject, recorded', schema: 'kinds/tombstone.schema.json' },
+    claim: { purpose: 'a name claimed for an identity', schema: 'kinds/claim.schema.json' } } }));
   return d;
 };
 const a = tree();
@@ -17,6 +25,8 @@ const first = run(['claim', a, '@dhaupin/keystone', 'repo:dhaupin/.this@main', '
 assert.strictEqual(first.code, 0, 'first claim must succeed');
 const ident = JSON.parse(first.out).identity;
 assert.match(ident, /^this:sha256:[a-f0-9]{64}$/, 'identity must be a content root');
+assert.strictEqual(contentRoot(a), ident, 'claiming must not move the content root');
+assert.strictEqual(runDoctor(a), 0, 'a claimed tree must pass the doctor');
 
 assert.strictEqual(run(['claim', a, '@dhaupin/keystone', 'repo:x@main']).code, 1, 'second claim must be refused');
 assert.strictEqual(run(['claim', a, '@Dhaupin/Keystone', 'repo:x@main']).code, 1, 'bad name must be refused');
@@ -28,6 +38,9 @@ const firstClaim = JSON.parse(first.out).claim;
 const sup = run(['claim', a, '@dhaupin/keystone', 'repo:dhaupin/.this@staging', '--supersede', firstClaim]);
 assert.strictEqual(sup.code, 0, 'supersede must succeed');
 assert.strictEqual(JSON.parse(run(['verify', a]).out).entries, 2, 'chain grows by one');
+assert.strictEqual(runDoctor(a), 0, 'a superseded claim must still pass the doctor');
+assert.strictEqual(fs.readdirSync(path.join(a, 'private', 'claims', 'dhaupin', 'keystone')).length, 2,
+  'a supersede appends a claim record, never overwrites one');
 const chFile = path.join(a, 'registry', 'chain.json');
 const ch = JSON.parse(fs.readFileSync(chFile, 'utf8'));
 ch[0].identity = 'this:sha256:' + '0'.repeat(64);

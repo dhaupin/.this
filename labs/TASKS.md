@@ -191,3 +191,26 @@ Two decisions were locked while designing. The **content root excludes `local/` 
 The registry's shape: identity is derived (`this:sha256:<root>`), names are claimed (`@scope/name`), a claim is a record with a proof kind, and the registry itself is an ordered hash-chained claim list that the spec never hosts. Secrets carry an optional fingerprint so a resolver can prove it resolved the right value without the record holding one, and resolution happens at use rather than at put. Permissions attach roles to principals, which are nodes, so "who" and "what" share one vocabulary; grants and revocations are append-only records; an escalation expires at use.
 
 Migrations are not a compatibility clause. The two known v2 folders are experimental stubs, never wired, but nobody knows what someone else adopted v2 for - so the mechanism is a snapshot before a change, which is what lets v3.1 change structure without pretending v2 never existed.
+
+## 2026-12-21 - the doctor validates the real schemas, and three contradictions it found
+
+The handoff named the biggest correctness hole: `kinds/*.schema.json` existed and nothing validated against them. That is closed. `scripts/schema.cjs` is a dependency-free JSON Schema 2020-12 subset, and the doctor now validates `this.json` against `kinds/manifest.schema.json` and every record against its declared kind schema. Two choices worth keeping:
+
+- **No dependency.** The spec ships a guard, not a package. A validator that needs a package tree is a validator adopters will skip.
+- **An unimplemented keyword is an error, not a pass.** `$ref`, `if/then`, `patternProperties` and friends are reported as `this_schema_invalid`. A validator that silently ignores a rule is worse than none, because it turns a missing check into a green light.
+
+Validating the real schemas immediately found three contradictions the prose had hidden:
+
+**1. A body-addressed record could never verify.** §9 puts a tombstone's `payload.location` at the tombstone file itself, and §8 does the same for a receipt, and §15.2 for a claim. But `payload.sha256` is the hash of the body, and the file contains the payload - so hashing the file bytes can never equal the hash. The spec's own examples failed its own doctor with `this_stale`. Defined as §6.1: the body is the record without `id` and `payload`, hashed in canonical JSON (sorted keys, no whitespace). The doctor re-canonicalises when `payload.location` names the record file, and `scripts/canonical.cjs` is the one implementation the registry and the doctor share.
+
+**2. Claiming a tree changed its identity.** The content root covered "every record", and a claim is a record, so writing a claim moved the root - which made the `meta.identity` in that claim wrong the moment it was written. Every claimed tree would have been `this_identity_drift` on the next read. §15.1 now excludes `claim` records, for the same reason `local/` and `util/` are excluded: **a name is not content.** `contentRoot` and a test vector prove that adding a claim does not move the root.
+
+**3. A superseding claim overwrote the claim it replaced.** Claims are append-only, but the path was `<name>.json`, so a supersede rewrote the same file and lost the earlier record. Claims now live at `private/claims/<scope>/<name>/<seq>.json`; the registry test asserts two files after a supersede, and the doctor stays green on both.
+
+Also fixed while the schemas were open: `proof.ref` is nullable, because §15.2 makes `proof.kind: none` legal and the registry writes `ref: null`. The schema said `string`, so every `none` claim was `this_schema_invalid`. That is a schema that refused the spec's own rule.
+
+`this_secret_in_record` moved from adopter to implemented: `scripts/secrets.cjs` is the three-pass lint from §16.2 - known prefixes, entropy, and name shape - wired into the doctor. The test proves all three passes bite and that the three blessed `secretRef` shapes do not. Pure hex is exempt from the entropy pass on purpose: a 64-character digest is a hash, not a secret, and flagging content roots would make the lint unusable.
+
+Counts are now **20 implemented, 23 adopter-enforced**. `this_record_missing`, `this_origin_drift`, `this_identity_drift` and `this_escalation_scope` are the cheap remaining file checks. The registry still writes its `index.json` and `chain.json` at the tree root, which law 1 forbids; that needs a decision (registry as its own store, or a state for it) before W10 can be called done.
+
+Two smaller judgement calls in the same pass. **A public signature is not a secret**, so the entropy pass skips keys named `signature`, `fingerprint`, `digest`, `hash`, `sha256`, `identity` and `id`; without that exemption every `signed` claim would be refused by the lint, which makes the lint unusable rather than the claim wrong. The name-shape pass still runs on those keys. **An absolute URI is not a missing payload**: §6 allows `payload.location` to be a URI, and the doctor is offline, so it skips the local existence and hash check rather than reporting `this_payload_missing` for bytes the tree never held.

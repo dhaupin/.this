@@ -21,9 +21,9 @@ Nothing here is allowed to stay TBA silently: an area with no design is a hole i
 | dialects | SPEC'D | §13 | id form settled: bare for family, `x-<owner>-<name>` for third party |
 | forges (stamp, clone, move, fork) | SPEC'D | §14 | fork semantics across states is TBA |
 | registry | SPEC'D | §15 | TBA: subtree claims, index signing, discovery |
-| secrets | SPEC'D | §16 | TBA: secretRef placement, provider adapters |
+| secrets | SPEC'D | §16 | value lint implemented (§16.2); TBA: secretRef placement, provider adapters |
 | permissions, roles, grants, escalations | SPEC'D | §17 | TBA: self-approval, escalation authorship, role scope |
-| refusal index | SPEC'D | §18 | 43 indexed, 43 referenced, guard green |
+| refusal index | SPEC'D | §18 | 43 indexed, 43 referenced, guard green; 20 thrown here, 23 adopter-enforced |
 | non-goals, open questions | SPEC'D | §18-19 | - |
 
 ## The colleagues
@@ -43,7 +43,7 @@ Nothing here is allowed to stay TBA silently: an area with no design is a hole i
 
 | decision | owner | blocking |
 | --- | --- | --- |
-| Content root over manifest + records only (proposed) | this | registry §15 |
+| ~~Content root over manifest + records only~~ settled: excludes `local/`, `util/` and claims, because a name is not content (§15.1) | this | closed |
 | Names unique per registry, not globally (proposed) | this | registry §15 |
 | `secretRef` in `meta` or a top-level field | this | secrets §16 |
 | ~~self-approval~~ settled: no, and an escalation may not be authored by its beneficiary (§17) | this | closed |
@@ -52,7 +52,7 @@ Nothing here is allowed to stay TBA silently: an area with no design is a hole i
 | Remote node trust: which copy is canonical | this | nodes §12 |
 | ~~`~/.this` in a manifest~~ settled: refused; machine cascade lives in `local/` (§12) | this | closed |
 | ~~evidence alias shape~~ settled: `meta.evidence { what, sha256?, expires? }` (§11) | this | closed |
-| `kinds/` schemas for our own manifest | this | W1 |
+| ~~`kinds/` schemas for our own manifest~~ settled: the doctor validates the manifest and every record against them (`scripts/schema.cjs`) | this | closed |
 | Who writes the horcrux record (Q5) | vant | W5 write half |
 | CAS in vant's write path (Q7) | vant | W5 write half |
 

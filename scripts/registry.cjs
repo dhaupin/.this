@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { contentRoot } = require('./content-root.cjs');
+const { bodySha } = require('./canonical.cjs');
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const NAME = /^@[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -43,16 +44,17 @@ function claim(root, name, proof, opts = {}) {
   const body = { kind: 'claim', subject: name, producer: 'this-core 3.0.0', at,
     meta: { identity, claimant: opts.claimant || 'unknown',
             proof: { kind, ref: ref || null }, supersedes: last ? last.claim : null } };
-  const payloadSha = sha(JSON.stringify(body));
+  const payloadSha = bodySha(body);
   const record = { id: `sha256:${payloadSha}:claim`, ...body,
     payload: { sha256: payloadSha, location: null } };
   const [, scope, short] = name.match(/^@([^/]+)\/(.+)$/);
-  const claimPath = path.join(root, 'private', 'claims', scope, `${short}.json`);
+  const seq = index.entries.length + 1;
+  // Append-only: a superseding claim is a new record, never an overwrite.
+  const claimPath = path.join(root, 'private', 'claims', scope, short, `${seq}.json`);
   fs.mkdirSync(path.dirname(claimPath), { recursive: true });
   record.payload.location = path.relative(root, claimPath).split(path.sep).join('/');
   fs.writeFileSync(claimPath, JSON.stringify(record, null, 2) + '\n');
 
-  const seq = index.entries.length + 1;
   const prev = seq > 1 ? chain(regDir)[seq - 2].hash : null;
   const entry = { seq, prev, name, identity, claim: record.id, at };
   const full = { ...entry, hash: entryHash(entry) };

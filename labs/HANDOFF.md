@@ -1,6 +1,8 @@
-# Handoff: 2026-12-18
+# Handoff: 2026-12-21
 
 For the next session on `.this`. Read this first, then `SPEC.md`, then `labs/coverage.md`.
+
+The 2026-12-18 sections below are kept for the blocked items, the family snapshot and the traps. The status table, the refusal counts and the correctness hole are current as of 2026-12-21.
 
 ## Where `.this` stands
 
@@ -9,9 +11,9 @@ Repo **`dhaupin/.this`** (local path `/workspace/family/this`), branch `staging`
 | surface | state |
 | --- | --- |
 | `SPEC.md` | 21 sections, 12 laws, 43 refusals, 3.0.0-rc1 |
-| `REFUSALS.md` | **19 implemented, 24 adopter-enforced**, guarded by `check-coverage.cjs` |
+| `REFUSALS.md` | **20 implemented, 23 adopter-enforced**, guarded by `check-coverage.cjs` |
 | `kinds/` | 11 JSON Schemas (10 kinds + manifest), draft 2020-12 |
-| `scripts/` | 6 guards, every one with must-fail cases |
+| `scripts/` | 7 guards, every one with must-fail cases |
 | CI | all guards + dogfood doctor + dogfood identity |
 | `.this/` | `DOCTOR: PASS (0 refusals)`, `this:sha256:489ee5e3...` |
 | issues | 17 open |
@@ -41,16 +43,16 @@ Guards and what they prove:
 
 ## The honest metric
 
-**19 of 43 refusals are thrown by code here.** The other 24 say who throws them. The next jumps, in order of cost:
+**20 of 43 refusals are thrown by code here.** The other 23 say who throws them. The next jumps, in order of cost:
 
-1. `this_secret_in_record` - the three-pass lint from §16.2 is implementable now, no dependency.
-2. `this_record_missing` - blocked on a definition ("what counts as an artifact"), and note it would make our own `boot/README.md` red today, which is the right outcome but needs the rule sharpened first.
-3. `this_origin_drift`, `this_identity_drift` - need #35 and a claim index the doctor can read.
+1. `this_record_missing` - blocked on a definition ("what counts as an artifact"), and note it would make our own `boot/README.md` red today, which is the right outcome but needs the rule sharpened first.
+2. `this_escalation_scope` - the scope is `<verb>:<scope>` and the manifest already names states and taxonomy groups, so this is a file check.
+3. `this_origin_drift`, `this_identity_drift` - need #35 and a claim index the doctor can read; the root formula is now stable (claims are excluded), so the second half is unblocked.
 4. The rest are genuinely other repos' work: forges, write paths, profiles.
 
-## The biggest correctness hole
+## The biggest correctness hole - closed 2026-12-21
 
-`kinds/*.schema.json` exist and **nothing validates against them**. The doctor hand-rolls a subset of the rules. Either add a validator (one dependency or a small subset implementation) or state plainly that schemas are advisory in rc1. This is the one thing that would embarrass the spec under audit.
+`kinds/*.schema.json` now validate. `scripts/schema.cjs` is a dependency-free subset validator; the doctor checks `this.json` against `kinds/manifest.schema.json` and every record against its declared kind schema. An unimplemented keyword is an error, not a pass. Validating the real schemas found three contradictions, all fixed and recorded in `labs/TASKS.md`: body-addressed records could never verify (now §6.1), claiming a tree moved its own identity (claims are excluded from the content root), and a superseding claim overwrote the record it replaced (claim paths are now append-only).
 
 ## Family snapshot, 2026-12-18
 
@@ -87,6 +89,7 @@ The recurring `site.config.js` sync across govstruct, tresridge, packstruct and 
     node scripts/doctor.cjs .this
     node scripts/content-root.cjs .this
     node scripts/check-refusals.test.cjs && node scripts/check-coverage.test.cjs \
+      && node scripts/schema.test.cjs && node scripts/secrets.test.cjs \
       && node scripts/doctor.test.cjs && node scripts/content-root.test.cjs \
       && node scripts/registry.test.cjs
 
