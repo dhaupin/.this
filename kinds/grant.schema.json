@@ -54,8 +54,7 @@
       "required": [
         "principal",
         "role",
-        "grantor",
-        "revoked"
+        "grantor"
       ],
       "properties": {
         "principal": {

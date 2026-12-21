@@ -25,6 +25,7 @@ const brain = (extra = {}) => ({
 const errs = (schema, value) => validate(schema, value);
 const brainSchema = JSON.parse(fs.readFileSync(path.join(kinds, 'brain.schema.json'), 'utf8'));
 const claimSchema = JSON.parse(fs.readFileSync(path.join(kinds, 'claim.schema.json'), 'utf8'));
+const grantSchema = JSON.parse(fs.readFileSync(path.join(kinds, 'grant.schema.json'), 'utf8'));
 const omit = (obj, key) => { const copy = { ...obj }; delete copy[key]; return copy; };
 const claim = (extra = {}) => ({
   id: 'sha256:' + 'b'.repeat(64) + ':claim',
@@ -41,6 +42,18 @@ const claim = (extra = {}) => ({
 // The shipped schemas accept a conformant document - including our own manifest.
 assert.deepStrictEqual(errs(brainSchema, brain()), [], 'a realistic brain record must validate');
 assert.deepStrictEqual(errs(claimSchema, claim()), [], 'a realistic claim record must validate');
+const grant = {
+  id: 'sha256:' + 'e'.repeat(64) + ':grant',
+  kind: 'grant',
+  subject: 'dhaupin',
+  producer: 'this-core 3.0.0',
+  at: '2026-12-05T21:40:00Z',
+  payload: { sha256: 'e'.repeat(64), location: 'private/grants/dhaupin.json' },
+  meta: { principal: 'dhaupin', role: 'maintainer', grantor: 'dhaupin' },
+};
+assert.deepStrictEqual(errs(grantSchema, grant), [], 'a grant without revoked must validate: revocation is a later record');
+assert.deepStrictEqual(errs(grantSchema, { ...grant, meta: { ...grant.meta, revoked: true } }), [],
+  'a revocation record must validate');
 assert.deepStrictEqual(check(path.join(kinds, 'manifest.schema.json'),
   JSON.parse(fs.readFileSync(path.join(root, '.this', 'this.json'), 'utf8'))), [],
   'the dogfood manifest must validate against manifest.schema.json');
@@ -81,4 +94,4 @@ assert.strictEqual(run([path.join(kinds, 'brain.schema.json'), inst]), 1, 'CLI m
 assert.strictEqual(run([path.join(kinds, 'nope.json'), inst]), 2, 'CLI must exit 2 when it cannot read');
 fs.rmSync(dir, { recursive: true, force: true });
 
-console.log('SCHEMA TEST: PASS (dogfood manifest + realistic record + 8 must-fail cases + unsupported keyword + CLI 0/1/2)');
+console.log('SCHEMA TEST: PASS (dogfood manifest + brain/claim/grant shapes + 8 must-fail cases + unsupported keyword + CLI 0/1/2)');
