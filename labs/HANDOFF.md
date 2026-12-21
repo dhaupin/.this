@@ -16,7 +16,7 @@ Repo **`dhaupin/.this`** (local path `/workspace/family/this`), branch `staging`
 | `scripts/` | 7 guards, every one with must-fail cases |
 | CI | all guards + dogfood doctor + dogfood identity |
 | `.this/` | `DOCTOR: PASS (0 refusals)`, `this:sha256:489ee5e3...` |
-| issues | 17 open |
+| issues | 18 open - #39 records the law-1 hole the registry exposed |
 
 Guards and what they prove:
 
