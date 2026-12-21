@@ -8,7 +8,8 @@ const crypto = require('crypto');
 function canonical(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
-  return '{' + Object.keys(value).sort()
+  return '{' + Object.keys(value)
+    .sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
     .map((k) => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
 }
 
