@@ -24,20 +24,30 @@
 
 ## Quick start
 
-    mkdir .this
-    printf '# Project identity\n' > .this/private/identity.md
-    printf '# How to work here\n' > .this/private/guidance.md
-    printf '# In scope\n' > .this/private/scope.md
+From a checkout of this repository, in the project you want to describe:
+
+    mkdir -p .this/private/keystone .this/kinds
+    printf '# Project identity\n' > .this/private/keystone/identity.md
+    printf '# How to work here\n' > .this/private/keystone/guidance.md
+    printf '# In scope\n' > .this/private/keystone/scope.md
+    cp <this-repo>/kinds/tombstone.schema.json <this-repo>/kinds/brain.schema.json .this/kinds/
 
 Declare what the tree holds:
 
     cat > .this/this.json <<'JSON'
     { "spec": "3.0.0",
-      "kinds": { "release": { "purpose": "a published artifact",
-                              "schema": "kinds/release.schema.json" } } }
+      "kinds": {
+        "tombstone": { "purpose": "a deleted subject, recorded", "schema": "kinds/tombstone.schema.json" },
+        "brain":     { "purpose": "an encrypted agent brain",   "schema": "kinds/brain.schema.json" } } }
     JSON
 
-Adopt an existing directory without moving it:
+Check it:
+
+    node <this-repo>/scripts/doctor.cjs .this     # DOCTOR: PASS (0 refusals)
+
+`tombstone` is required in every tree, because deletion has to be recordable. Every other kind you declare needs a schema: copy a shipped one, or write your own and point the manifest at it.
+
+Adopt an existing directory without moving it, instead of creating `private/keystone` above:
 
     ln -s ../../models/public/keystone .this/private/keystone
 
