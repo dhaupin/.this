@@ -143,6 +143,8 @@ A `schema` path resolves inside the container first, then one level above it. Th
 
 Two records may not share an id (`this_duplicate_id`). Identity is content-addressed, so a duplicate is either a copy that should be a reference or a collision that should stop the build.
 
+**Prose is not a claim.** `refs` is the only checkable statement that a tree carries another tree, artifact or baseline: each ref names a record id, and the record proves the bytes with a hash. A prose file that names what a tree carries - a `chain.md`, a README, a note - is guidance. It is not a claim, nothing verifies it, and it must not be read as one. If the composition matters, write it as `refs` on a record.
+
 ### 6.1 Body-addressed records
 
 Most records name bytes that live elsewhere. Three kinds carry their own body as the payload: `tombstone` (§9), `receipt` (§8) and `claim` (§15.2). There is no subject payload to hash, so `payload.sha256` is the hash of the **record body**.
