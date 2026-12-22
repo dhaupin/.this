@@ -280,3 +280,9 @@ Defined in §15.1 and tightened in `kinds/claim.schema.json`: `this:sha256:<cont
 ## 2026-12-22 - RFC 0002 applied
 
 Rule 8 is checkable. An optional manifest `writers` map names the tool id that owns each kind, and `this_writer_mismatch` refuses a record whose producer does not name it. `vant`, `vant horcrux create 0.4.1` and `vant/0.4.1` all match; `this-core 3.0.0` does not. A kind with no declared writer stays unchecked, so a tree that does not use the field is unchanged. Counts: **46 codes, 25 implemented, 21 adopter-enforced**.
+
+## 2026-12-22 - W2 `this-core` seed is built locally
+
+`/workspace/project/.this-core` (local git `cb45e69` on `main`) implements manifest parsing, `put`/`get`/`resolve`/`verify`/`lint`, and passes the W2 exit criteria: a clean tree lints, a tampered payload is `this_stale`, a write to `staging/main` is `this_branch_write_main`, a put writes a record that `verify` accepts and `resolve` finds, a writer mismatch is `this_writer_mismatch`, a missing ref is `this_ref_unresolved`, a blessed ref into staging is `this_ref_staging`, and a body-addressed tombstone verifies. It also lints the spec's own `.this/` with zero refusals.
+
+The repository could not be created: the integration token lacks `createRepository` and the personal PAT returns 401. The tree is committed locally, the remote is set to `dhaupin/.this-core`, and one repo create (or a token with repo-creation scope) is all that is needed to push. Not yet in W2: receipts on blessed puts, identity and claims, the registry store, permissions.
