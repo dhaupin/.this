@@ -262,3 +262,9 @@ Defined in §15.1 and tightened in `kinds/claim.schema.json`: `this:sha256:<cont
 ## 2026-12-22 - chain.md is guidance; a composition claim is `refs`
 
 #36 caught `.this/private/keystone/chain.md` asserting that the horcrux carries the vant, this and private baselines with nothing verifying it. There is no brain record yet, so there is nothing to hang `refs` on. The honest fix is to say what the file is: §6 now states that `refs` is the only checkable composition claim and prose is guidance, and `chain.md` says so at the top. When vant writes the brain record (the first-record milestone), its `refs` carry a hash per baseline; until then the file is guidance, not a claim. No refusal code: the doctor does not parse prose, and the spec says prose is not a claim.
+
+## 2026-12-22 - receipt coverage and the `main` lane
+
+#4: §8 now has the exact set. A receipt is required for a blessed `put`, a promotion (plus approval), a merge into `staging/main`, a fast-forward of `main`, a clone, a move, a fork, a stamp, and an alias change in a blessed state. A `tombstone`, a grant revocation and a snapshot are their own records and are not receipted twice; a `staging`/`local` put is disposable. The refusals are `this_receipt_missing` and, for a move, `this_move_unrecorded`. The doctor checks shape; the write path refuses the missing receipt.
+
+#21: §3 now defines `main` as a fast-forward-only lane. The tool that owns the write path advances it, a non-fast-forward is `this_branch_write_main`, and a fast-forward without a receipt is `this_receipt_missing`. The receipt records `action: "fast-forward"`, `from`, `to`, `moved`, `by`, `at`.

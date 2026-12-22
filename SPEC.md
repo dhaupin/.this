@@ -82,6 +82,8 @@ An obligation a tree declares and does not meet is `this_unsatisfied`. The spec 
 
 **Branches.** Nothing is written to `staging/` directly. A change is proposed on `.this/staging/<branch>/<namespace>/` and reaches the pond by merging into `staging/main/`, which advances by fast-forward only. A write to `main` is refused (`this_branch_write_main`). A branch is deleted after promotion; a branch that survives its promotion is a second pond.
 
+**The `staging/main` lane.** `main` is a lane, not a shelf. It advances only by a merge that fast-forwards: the new commit must contain the current `main` as an ancestor. The tool that owns the write path (`this-core` or the adopter's gate) performs the advance; the doctor does not. A non-fast-forward - a merge that would create a merge commit, or a write that does not contain the current `main` - is `this_branch_write_main`. A fast-forward without a receipt is `this_receipt_missing`. The receipt records `action: "fast-forward"`, `from`, `to`, `moved` (the commit or tree hash), `by` and `at`.
+
 ## 4. The five types
 
 | type | what it is | example |
@@ -186,6 +188,26 @@ Every state change that matters produces a receipt: who, what, when, from where,
 - Receipts are append-only; a correction is another receipt.
 - A receipt names the hash of what it moved, so the claim and the bytes can be checked against each other.
 - A receipt is body-addressed (§6.1): its payload is its own body, canonicalised, so it verifies without a second file.
+
+**The exact set.** A receipt is required for every state change that makes or moves a blessed fact. The rest are already records, or are disposable:
+
+| operation | receipt | refusal |
+| --- | --- | --- |
+| `put` into `public/` or `private/` | yes | `this_receipt_missing` |
+| `put` into `staging/` or `local/` | no | - |
+| `promote` | yes, plus approval | `this_receipt_missing`, `this_approval_missing` |
+| `merge` into `staging/main` | yes | `this_receipt_missing` |
+| fast-forward of `main` | yes | `this_receipt_missing` |
+| `clone` | yes | `this_receipt_missing` |
+| `move` | yes | `this_move_unrecorded` |
+| `fork` | yes | `this_receipt_missing` |
+| `stamp` | yes | `this_receipt_missing` |
+| alias change in a blessed state | yes | `this_receipt_missing` |
+| `tombstone` | the tombstone is the record | - |
+| grant revocation | the grant is the record | - |
+| `snapshot` | the snapshot is the record | - |
+
+A record that is itself a receipt, tombstone, claim or snapshot is not receipted twice. The doctor checks a receipt's shape; the write path (`this-core` or the adopter's gate) refuses the write when the receipt is missing, because only the write path sees the change at the moment it happens.
 
 This is the audit spine. "Who put this here" is the first question an operator asks and the one most tools cannot answer.
 
