@@ -25,6 +25,9 @@
     },
     "kinds": {
       "type": "object",
+      "required": [
+        "tombstone"
+      ],
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,

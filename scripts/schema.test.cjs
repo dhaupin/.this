@@ -26,6 +26,7 @@ const errs = (schema, value) => validate(schema, value);
 const brainSchema = JSON.parse(fs.readFileSync(path.join(kinds, 'brain.schema.json'), 'utf8'));
 const claimSchema = JSON.parse(fs.readFileSync(path.join(kinds, 'claim.schema.json'), 'utf8'));
 const grantSchema = JSON.parse(fs.readFileSync(path.join(kinds, 'grant.schema.json'), 'utf8'));
+const manifestSchema = JSON.parse(fs.readFileSync(path.join(kinds, 'manifest.schema.json'), 'utf8'));
 const omit = (obj, key) => { const copy = { ...obj }; delete copy[key]; return copy; };
 const claim = (extra = {}) => ({
   id: 'sha256:' + 'b'.repeat(64) + ':claim',
@@ -56,6 +57,8 @@ const grant = {
 assert.deepStrictEqual(errs(grantSchema, grant), [], 'a grant without revoked must validate: revocation is a later record');
 assert.deepStrictEqual(errs(grantSchema, { ...grant, meta: { ...grant.meta, revoked: true } }), [],
   'a revocation record must validate');
+assert.ok(errs(manifestSchema, { spec: '3.0.0', kinds: { brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' } } }).length,
+  'a manifest without the reserved tombstone kind must fail');
 assert.deepStrictEqual(check(path.join(kinds, 'manifest.schema.json'),
   JSON.parse(fs.readFileSync(path.join(root, '.this', 'this.json'), 'utf8'))), [],
   'the dogfood manifest must validate against manifest.schema.json');
