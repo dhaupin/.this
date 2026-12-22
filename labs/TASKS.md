@@ -272,3 +272,7 @@ Defined in §15.1 and tightened in `kinds/claim.schema.json`: `this:sha256:<cont
 ## 2026-12-22 - RFC 0002 drafted for #5
 
 `labs/rfcs/0002-writers.md` proposes an optional manifest `writers` map (kind to tool id) and `this_writer_mismatch`, so rule 8 is checkable: a record's producer must name its kind's writer. A kind with no declared writer stays unchecked; the field and the code are additive. Awaiting owner acceptance before SPEC/schema/doctor edits.
+
+## 2026-12-22 - the secret resolver contract
+
+#24: §16.4 now defines the adapter shape without making the spec a secret store. A resolver takes a `secretRef` and returns value bytes, or fails. `env` is the variable's bytes; `file` is the file's bytes with one trailing newline removed; `provider` is a URI whose scheme the adapter understands, and the spec defines no schemes. `fingerprint` is `sha256:` plus the first 16 lowercase hex of the value's SHA-256; a miss is `this_secret_fingerprint_mismatch`, an unresolvable ref is `this_secret_unresolved`. The §16.6 provider question is answered - a provider is a URI, not a registered adapter kind - so it leaves the TBA list.

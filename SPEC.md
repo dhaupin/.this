@@ -448,13 +448,21 @@ A `boot/` artifact may be encrypted. Its record carries `meta.encrypted: true` a
 
 The spec defines the reference shape and the refusal. It does not resolve secrets, because a spec that resolves secrets is a secret store. Models and suggestions belong to adopters; enforcement belongs to whoever runs the tree.
 
+**The resolver contract.** A resolver is an adapter the adopter provides; it takes a `secretRef` and returns the value bytes, or fails. The three kinds are the whole contract:
+
+- `env`: `ref` is the variable name; the value is the variable's bytes.
+- `file`: `ref` is a path; the value is the file's bytes with one trailing newline removed.
+- `provider`: `ref` is a URI; the scheme names the provider; the adapter decides how to fetch it. The spec defines no schemes.
+
+`fingerprint` is `sha256:` followed by the first 16 lowercase hex characters of the SHA-256 of the value bytes. A resolver that cannot resolve is `this_secret_unresolved`; resolved bytes that do not match the fingerprint are `this_secret_fingerprint_mismatch`. The resolver runs at use, never at put. It is not a service: no language, no registry, and no network beyond what the provider URI implies.
+
 ### 16.5 Refusals
 
 `this_secret_in_record`, `this_secret_unresolved`, `this_secret_fingerprint_mismatch`.
 
 ### 16.6 TBA
 
-Whether `secretRef` lives in `meta` or gets its own top-level field. Whether a `provider` kind needs a registered adapter or is just a URI.
+Whether `secretRef` lives in `meta` or gets its own top-level field.
 
 ## 17. Permissions
 
