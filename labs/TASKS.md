@@ -268,3 +268,7 @@ Defined in §15.1 and tightened in `kinds/claim.schema.json`: `this:sha256:<cont
 #4: §8 now has the exact set. A receipt is required for a blessed `put`, a promotion (plus approval), a merge into `staging/main`, a fast-forward of `main`, a clone, a move, a fork, a stamp, and an alias change in a blessed state. A `tombstone`, a grant revocation and a snapshot are their own records and are not receipted twice; a `staging`/`local` put is disposable. The refusals are `this_receipt_missing` and, for a move, `this_move_unrecorded`. The doctor checks shape; the write path refuses the missing receipt.
 
 #21: §3 now defines `main` as a fast-forward-only lane. The tool that owns the write path advances it, a non-fast-forward is `this_branch_write_main`, and a fast-forward without a receipt is `this_receipt_missing`. The receipt records `action: "fast-forward"`, `from`, `to`, `moved`, `by`, `at`.
+
+## 2026-12-22 - RFC 0002 drafted for #5
+
+`labs/rfcs/0002-writers.md` proposes an optional manifest `writers` map (kind to tool id) and `this_writer_mismatch`, so rule 8 is checkable: a record's producer must name its kind's writer. A kind with no declared writer stays unchecked; the field and the code are additive. Awaiting owner acceptance before SPEC/schema/doctor edits.
