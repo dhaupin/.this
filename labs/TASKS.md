@@ -248,3 +248,7 @@ A nested `this.json` is a reference: the outer walker stops at it, `contentRoot`
 One migration the RFC under-called: `kinds/` at a container root is now `this_root_entry`. Schemas are tooling, so a standalone tree keeps them under `util/kinds/`; the repository's own `kinds/` stays above `.this/` as the reference layout. The README quick start and the test trees moved accordingly, and the alias fixtures now put their targets outside the container instead of at its root.
 
 Fixtures: default carrier (`.git/`, `.agents/`, `.gitignore`) passes; a declared `.vscode/` passes; `notes/` fails `this_root_entry`; a nested container with an alias passes; one with a claim passes; one with neither fails `this_nested_unreferenced`; a nested container no longer moves the outer root while the inner root still moves. Counts: **45 codes, 24 implemented, 21 adopter-enforced**.
+
+## 2026-12-22 - `this.json` name check
+
+`this.json` is not an npm or PyPI package (both 404). GitHub code search's ~10k filename hits are almost all suffix matches (`buythis.json`, `jiathis.json`, `pagespeedThis.json`); exact `this.json` appeared 16 times in the first 500 hits, all data files for the word "this" (dictionaries, recipes), not a tool config. Web search returns dictionary pages. The name stays; the `spec` field makes the file self-identifying.
