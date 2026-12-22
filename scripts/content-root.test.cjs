@@ -57,5 +57,18 @@ put(e, 'private/claims/dhaupin/keystone/1.json', { id: 'sha256:ccc:claim', kind:
   payload: { sha256: 'ccc', location: 'private/claims/dhaupin/keystone/1.json' } });
 assert.strictEqual(contentRoot(e), beforeClaim, 'a claim must not change the content root');
 
-for (const dir of [a, b, c, d, e]) fs.rmSync(dir, { recursive: true, force: true });
-console.log('CONTENT ROOT TEST: PASS (5 vectors: local excluded, record changes root, dedupe, kind-scoped, claim excluded)');
+// 6. a nested container is a separate tree - its bytes do not move the outer root
+const f = mk();
+put(f, 'this.json', manifest);
+put(f, 'private/keystone/brain/keystone.json', rec('brain', 'keystone', 'aaa'));
+const outerBefore = contentRoot(f);
+put(f, 'private/vendor/inner/this.json', { spec: '3.0.0', kinds: { brain: { purpose: 'x', schema: 'kinds/brain.schema.json' } } });
+put(f, 'private/vendor/inner/private/brain/inner.json', rec('brain', 'inner', 'ddd'));
+assert.strictEqual(contentRoot(f), outerBefore, 'a nested container must not change the outer root');
+const innerRoot = contentRoot(path.join(f, 'private/vendor/inner'));
+put(f, 'private/vendor/inner/private/brain/inner2.json', rec('brain', 'inner2', 'eee'));
+assert.notStrictEqual(contentRoot(path.join(f, 'private/vendor/inner')), innerRoot, 'the inner root moves with the inner tree');
+assert.strictEqual(contentRoot(f), outerBefore, 'the outer root still does not move');
+
+for (const dir of [a, b, c, d, e, f]) fs.rmSync(dir, { recursive: true, force: true });
+console.log('CONTENT ROOT TEST: PASS (6 vectors: local excluded, record changes root, dedupe, kind-scoped, claim excluded, nested container excluded)');

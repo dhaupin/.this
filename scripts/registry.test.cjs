@@ -11,13 +11,13 @@ const run = (args) => { try { return { code: 0, out: execFileSync(process.execPa
 const runDoctor = (root) => { try { execFileSync(process.execPath, [doctor, root], { stdio: 'pipe' }); return 0; } catch (e) { return e.status; } };
 const tree = () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'reg-'));
-  fs.mkdirSync(path.join(d, 'kinds'));
+  fs.mkdirSync(path.join(d, 'util', 'kinds'), { recursive: true });
   for (const k of ['tombstone', 'claim']) {
-    fs.copyFileSync(path.join(__dirname, '..', 'kinds', `${k}.schema.json`), path.join(d, 'kinds', `${k}.schema.json`));
+    fs.copyFileSync(path.join(__dirname, '..', 'kinds', `${k}.schema.json`), path.join(d, 'util', 'kinds', `${k}.schema.json`));
   }
   fs.writeFileSync(path.join(d, 'this.json'), JSON.stringify({ spec: '3.0.0', kinds: {
-    tombstone: { purpose: 'a deleted subject, recorded', schema: 'kinds/tombstone.schema.json' },
-    claim: { purpose: 'a name claimed for an identity', schema: 'kinds/claim.schema.json' } } }));
+    tombstone: { purpose: 'a deleted subject, recorded', schema: 'util/kinds/tombstone.schema.json' },
+    claim: { purpose: 'a name claimed for an identity', schema: 'util/kinds/claim.schema.json' } } }));
   return d;
 };
 const store = () => fs.mkdtempSync(path.join(os.tmpdir(), 'regstore-'));

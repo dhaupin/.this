@@ -26,19 +26,19 @@
 
 From a checkout of this repository, in the project you want to describe:
 
-    mkdir -p .this/private/keystone .this/kinds
+    mkdir -p .this/private/keystone .this/util/kinds
     printf '# Project identity\n' > .this/private/keystone/identity.md
     printf '# How to work here\n' > .this/private/keystone/guidance.md
     printf '# In scope\n' > .this/private/keystone/scope.md
-    cp <this-repo>/kinds/tombstone.schema.json <this-repo>/kinds/brain.schema.json .this/kinds/
+    cp <this-repo>/kinds/tombstone.schema.json <this-repo>/kinds/brain.schema.json .this/util/kinds/
 
 Declare what the tree holds:
 
     cat > .this/this.json <<'JSON'
     { "spec": "3.0.0",
       "kinds": {
-        "tombstone": { "purpose": "a deleted subject, recorded", "schema": "kinds/tombstone.schema.json" },
-        "brain":     { "purpose": "an encrypted agent brain",   "schema": "kinds/brain.schema.json" } } }
+        "tombstone": { "purpose": "a deleted subject, recorded", "schema": "util/kinds/tombstone.schema.json" },
+        "brain":     { "purpose": "an encrypted agent brain",   "schema": "util/kinds/brain.schema.json" } } }
     JSON
 
 Check it:
@@ -70,7 +70,7 @@ Nothing else lives at the root.
 
 ## Read next
 
-- **[SPEC.md](SPEC.md)** - 21 sections, 12 laws, 43 named refusals. The rules.
+- **[SPEC.md](SPEC.md)** - 21 sections, 12 laws, 45 named refusals. The rules.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** - how to report a gap or propose a direction, and what will be refused.
 - **[AGENTS.md](AGENTS.md)** - for agents working in this repository.
 - **[labs/coverage.md](labs/coverage.md)** - what is defined, stubbed, TBA and open, with owners.

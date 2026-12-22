@@ -59,6 +59,14 @@ assert.deepStrictEqual(errs(grantSchema, { ...grant, meta: { ...grant.meta, revo
   'a revocation record must validate');
 assert.ok(errs(manifestSchema, { spec: '3.0.0', kinds: { brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' } } }).length,
   'a manifest without the reserved tombstone kind must fail');
+const carrierManifest = (carrier) => ({ spec: '3.0.0',
+  kinds: { tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' } }, carrier });
+assert.deepStrictEqual(errs(manifestSchema, carrierManifest(['.agents', '.vscode'])), [],
+  'declared carrier entries must validate');
+assert.ok(errs(manifestSchema, carrierManifest(['../escape'])).length,
+  'a carrier entry may not be a path');
+assert.ok(errs(manifestSchema, carrierManifest(['.agents', '.agents'])).length,
+  'a carrier entry may not repeat');
 assert.deepStrictEqual(check(path.join(kinds, 'manifest.schema.json'),
   JSON.parse(fs.readFileSync(path.join(root, '.this', 'this.json'), 'utf8'))), [],
   'the dogfood manifest must validate against manifest.schema.json');

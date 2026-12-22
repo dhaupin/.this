@@ -7,7 +7,7 @@ Every refusal in `SPEC.md` §18, with one of two statuses and the reason.
 
 The rule this file exists to enforce: **a code is either thrown by code here, or it says who throws it.** Silence is not a status. `scripts/check-coverage.cjs` fails if a code is missing, duplicated, invented, or if an `implemented` row names a script that does not exist.
 
-Current: **22 implemented, 21 adopter-enforced, 43 total.**
+Current: **24 implemented, 21 adopter-enforced, 45 total.**
 
 | code | status | where | why |
 | --- | --- | --- | --- |
@@ -23,6 +23,8 @@ Current: **22 implemented, 21 adopter-enforced, 43 total.**
 | `this_record_missing` | adopter | doctor, next pass | checkable from files; blocked on defining what counts as an artifact |
 | `this_duplicate_id` | implemented | scripts/doctor.cjs | two records share one id |
 | `this_node_unresolved` | implemented | scripts/doctor.cjs | a declared node or alias target cannot be reached |
+| `this_root_entry` | implemented | scripts/doctor.cjs | a root entry that is not the manifest, a state, `util/`, or carrier metadata |
+| `this_nested_unreferenced` | implemented | scripts/doctor.cjs | a nested container with no alias or claim |
 | `this_scale_cycle` | adopter | govstruct | scale declarations are a profile concern |
 | `this_taxonomy_invalid` | adopter | govstruct | a group named as a state is a policy error |
 | `this_dialect_unknown` | adopter | this-core | requires knowing which dialects are implemented |

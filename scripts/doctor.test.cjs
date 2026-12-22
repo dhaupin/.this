@@ -12,29 +12,29 @@ const out = (dir) => { try { return execFileSync(process.execPath, [doctor, dir]
 const mk = () => fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-'));
 const put = (d, rel, b) => { const p = path.join(d, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); };
 const manifest = (extra = {}) => JSON.stringify({ spec: '3.0.0',
-  kinds: { brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
-           tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' } }, ...extra });
+  kinds: { brain: { purpose: 'a brain', schema: 'util/kinds/brain.schema.json' },
+           tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' } }, ...extra });
 const record = (kind, subject, payloadSha) => JSON.stringify({ id: `sha256:${payloadSha}:${kind}`,
   kind, subject, producer: 'test', at: '2026-12-05T00:00:00Z',
   payload: { sha256: payloadSha, location: `private/k/${subject}.bin` } });
 
 const clean = mk();
 put(clean, 'this.json', manifest());
-put(clean, 'kinds/brain.schema.json', '{}'); put(clean, 'kinds/tombstone.schema.json', '{}');
+put(clean, 'util/kinds/brain.schema.json', '{}'); put(clean, 'util/kinds/tombstone.schema.json', '{}');
 put(clean, 'private/k/brain/one.json', record('brain', 'one', sha('payload')));
 put(clean, 'private/k/one.bin', 'payload');
 assert.strictEqual(run(clean), 0, 'clean tree must pass');
 
 const stale = mk();
 put(stale, 'this.json', manifest());
-put(stale, 'kinds/brain.schema.json', '{}'); put(stale, 'kinds/tombstone.schema.json', '{}');
+put(stale, 'util/kinds/brain.schema.json', '{}'); put(stale, 'util/kinds/tombstone.schema.json', '{}');
 put(stale, 'private/k/brain/one.json', record('brain', 'one', sha('payload')));
 put(stale, 'private/k/one.bin', 'edited');
 assert.strictEqual(run(stale), 1, 'drifted payload must fail');
 
 const undeclared = mk();
 put(undeclared, 'this.json', manifest());
-put(undeclared, 'kinds/brain.schema.json', '{}'); put(undeclared, 'kinds/tombstone.schema.json', '{}');
+put(undeclared, 'util/kinds/brain.schema.json', '{}'); put(undeclared, 'util/kinds/tombstone.schema.json', '{}');
 put(undeclared, 'private/k/release/x.json', record('release', 'x', sha('p')));
 put(undeclared, 'private/k/x.bin', 'p');
 assert.strictEqual(run(undeclared), 1, 'undeclared kind must fail');
@@ -46,37 +46,40 @@ assert.strictEqual(run(missingSchema), 1, 'missing schema file must fail');
 assert.strictEqual(run(path.join(os.tmpdir(), 'no-such-tree-' + Date.now())), 2, 'unreadable tree must exit 2');
 
 
-const aliasOk = mk();
-put(aliasOk, 'this.json', manifest());
-put(aliasOk, 'kinds/brain.schema.json', '{}'); put(aliasOk, 'kinds/tombstone.schema.json', '{}');
-put(aliasOk, 'models/keystone/identity.md', '# brain');
-put(aliasOk, 'private/keystone.this-alias', JSON.stringify({ target: '../models/keystone', mode: 'read-only' }));
-assert.strictEqual(run(aliasOk), 0, 'a resolving read-only alias must pass');
+const aliasTree = () => {
+  const base = mk();
+  const tree = path.join(base, 'tree');
+  fs.mkdirSync(tree);
+  put(tree, 'this.json', manifest());
+  put(tree, 'util/kinds/brain.schema.json', '{}'); put(tree, 'util/kinds/tombstone.schema.json', '{}');
+  return { base, tree };
+};
 
-const aliasMissing = mk();
-put(aliasMissing, 'this.json', manifest());
-put(aliasMissing, 'kinds/brain.schema.json', '{}'); put(aliasMissing, 'kinds/tombstone.schema.json', '{}');
-put(aliasMissing, 'private/keystone.this-alias', JSON.stringify({ target: '../models/nope' }));
-assert.strictEqual(run(aliasMissing), 1, 'an alias to a missing target must fail');
+const aliasOk = aliasTree();
+put(aliasOk.base, 'models/keystone/identity.md', '# brain');
+put(aliasOk.tree, 'private/keystone.this-alias', JSON.stringify({ target: '../../models/keystone', mode: 'read-only' }));
+assert.strictEqual(run(aliasOk.tree), 0, 'a resolving read-only alias must pass');
 
-const aliasChain = mk();
-put(aliasChain, 'this.json', manifest());
-put(aliasChain, 'kinds/brain.schema.json', '{}'); put(aliasChain, 'kinds/tombstone.schema.json', '{}');
-put(aliasChain, 'models/keystone/identity.md', '# brain');
-put(aliasChain, 'models/other.this-alias', JSON.stringify({ target: './keystone' }));
-put(aliasChain, 'private/keystone.this-alias', JSON.stringify({ target: '../models/other.this-alias' }));
-assert.strictEqual(run(aliasChain), 1, 'an alias to an alias must fail');
+const aliasMissing = aliasTree();
+put(aliasMissing.tree, 'private/keystone.this-alias', JSON.stringify({ target: '../../models/nope' }));
+assert.strictEqual(run(aliasMissing.tree), 1, 'an alias to a missing target must fail');
+
+const aliasChain = aliasTree();
+put(aliasChain.base, 'models/keystone/identity.md', '# brain');
+put(aliasChain.base, 'models/other.this-alias', JSON.stringify({ target: './keystone' }));
+put(aliasChain.tree, 'private/keystone.this-alias', JSON.stringify({ target: '../../models/other.this-alias' }));
+assert.strictEqual(run(aliasChain.tree), 1, 'an alias to an alias must fail');
 
 
 const mkTree = (extraManifest = {}) => {
   const d = mk();
   put(d, 'this.json', JSON.stringify({ spec: '3.0.0',
-    kinds: { brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
-             tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' },
-             grant: { purpose: 'a grant', schema: 'kinds/grant.schema.json' },
-             escalation: { purpose: 'a waiver', schema: 'kinds/escalation.schema.json' } },
+    kinds: { brain: { purpose: 'a brain', schema: 'util/kinds/brain.schema.json' },
+             tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' },
+             grant: { purpose: 'a grant', schema: 'util/kinds/grant.schema.json' },
+             escalation: { purpose: 'a waiver', schema: 'util/kinds/escalation.schema.json' } },
     roles: { maintainer: { may: ['put:private'] } }, ...extraManifest }));
-  for (const k of ['brain', 'tombstone', 'grant', 'escalation']) put(d, `kinds/${k}.schema.json`, '{}');
+  for (const k of ['brain', 'tombstone', 'grant', 'escalation']) put(d, `util/kinds/${k}.schema.json`, '{}');
   return d;
 };
 const stale_ref = mkTree();
@@ -129,28 +132,28 @@ assert.strictEqual(run(expired_esc), 1, 'an expired escalation must fail');
 const realSchema = (name) => fs.readFileSync(path.join(__dirname, '..', 'kinds', name), 'utf8');
 const mkSchemaTree = () => {
   const d = mkTree();
-  put(d, 'kinds/brain.schema.json', realSchema('brain.schema.json'));
-  put(d, 'kinds/tombstone.schema.json', realSchema('tombstone.schema.json'));
-  put(d, 'kinds/grant.schema.json', realSchema('grant.schema.json'));
-  put(d, 'kinds/escalation.schema.json', realSchema('escalation.schema.json'));
+  put(d, 'util/kinds/brain.schema.json', realSchema('brain.schema.json'));
+  put(d, 'util/kinds/tombstone.schema.json', realSchema('tombstone.schema.json'));
+  put(d, 'util/kinds/grant.schema.json', realSchema('grant.schema.json'));
+  put(d, 'util/kinds/escalation.schema.json', realSchema('escalation.schema.json'));
   return d;
 };
 const claimTree = () => {
   const d = mkSchemaTree();
   put(d, 'this.json', JSON.stringify({ spec: '3.0.0', kinds: {
-    brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
-    tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' },
-    claim: { purpose: 'a name claimed for an identity', schema: 'kinds/claim.schema.json' } } }));
-  put(d, 'kinds/claim.schema.json', realSchema('claim.schema.json'));
+    brain: { purpose: 'a brain', schema: 'util/kinds/brain.schema.json' },
+    tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' },
+    claim: { purpose: 'a name claimed for an identity', schema: 'util/kinds/claim.schema.json' } } }));
+  put(d, 'util/kinds/claim.schema.json', realSchema('claim.schema.json'));
   return d;
 };
 
 // A scope is a state, a namespace or a declared taxonomy group - never a free
 // string, so a typo cannot widen a waiver.
 const scopeManifest = (extra = {}) => JSON.stringify({ spec: '3.0.0', kinds: {
-  brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
-  tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' },
-  escalation: { purpose: 'a scoped waiver', schema: 'kinds/escalation.schema.json' } }, ...extra });
+  brain: { purpose: 'a brain', schema: 'util/kinds/brain.schema.json' },
+  tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' },
+  escalation: { purpose: 'a scoped waiver', schema: 'util/kinds/escalation.schema.json' } }, ...extra });
 const escalation = (scope, tag) => JSON.stringify({ id: `sha256:${sha(tag)}:escalation`,
   kind: 'escalation', subject: tag, producer: 't', at: '2026-12-01T00:00:00Z',
   payload: { sha256: sha(tag), location: `private/k/${tag}.bin` },
@@ -191,11 +194,11 @@ put(schemaExtraField, 'private/k/sb.bin', 'sb');
 assert.strictEqual(run(schemaExtraField), 1, 'a record with an undeclared field must fail');
 
 const badManifest = mkTree();
-put(badManifest, 'kinds/manifest.schema.json', realSchema('manifest.schema.json'));
+put(badManifest, 'util/kinds/manifest.schema.json', realSchema('manifest.schema.json'));
 put(badManifest, 'this.json', JSON.stringify({ spec: '3.0.0', mystery: true,
-  kinds: { brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
-           tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' } } }));
-put(badManifest, 'kinds/brain.schema.json', '{}'); put(badManifest, 'kinds/tombstone.schema.json', '{}');
+  kinds: { brain: { purpose: 'a brain', schema: 'util/kinds/brain.schema.json' },
+           tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' } } }));
+put(badManifest, 'util/kinds/brain.schema.json', '{}'); put(badManifest, 'util/kinds/tombstone.schema.json', '{}');
 assert.strictEqual(run(badManifest), 1, 'a manifest with an unknown field must fail its schema');
 
 const secretOk = mkSchemaTree();
@@ -247,6 +250,49 @@ const remotePayload = mkSchemaTree();
 put(remotePayload, 'private/k/brain/one.json', schemaRecord({ payload: {
   sha256: sha('sb'), mediaType: 'image/svg+xml', location: 'https://example.com/keystone.svg' } }));
 assert.strictEqual(run(remotePayload), 0, 'a remote payload must not be called missing');
+// Law 1 at the container root: carrier metadata is not content, and a nested
+// container is a reference, not bytes.
+const rootOk = mkTree();
+fs.mkdirSync(path.join(rootOk, '.git')); fs.mkdirSync(path.join(rootOk, '.agents'));
+put(rootOk, '.gitignore', 'local/\n');
+assert.strictEqual(run(rootOk), 0, 'default carrier metadata must be allowed at the root');
 
-for (const d of [clean, stale, undeclared, missingSchema, aliasOk, aliasMissing, aliasChain, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, driftTree, scopeOkTree, scopeBadTree, remotePayload]) fs.rmSync(d, { recursive: true, force: true });
-console.log('DOCTOR TEST: PASS (27 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, identity drift, escalation scope ok/bad, remote payload)');
+const rootDeclared = mkTree({ carrier: ['.vscode'] });
+fs.mkdirSync(path.join(rootDeclared, '.vscode'));
+assert.strictEqual(run(rootDeclared), 0, 'a declared carrier entry must be allowed at the root');
+
+const rootBad = mkTree();
+fs.mkdirSync(path.join(rootBad, 'notes'));
+assert.strictEqual(run(rootBad), 1, 'an undeclared root entry must fail');
+assert.match(out(rootBad), /this_root_entry/, 'the refusal must be this_root_entry');
+
+const nestedOk = mkTree();
+put(nestedOk, 'private/vendor/inner/this.json', manifest());
+put(nestedOk, 'private/vendor/inner/private/brain/inner.json', record('brain', 'inner', sha('inner')));
+put(nestedOk, 'private/vendor/inner/private/k/inner.bin', 'inner');
+put(nestedOk, 'private/vendor/inner.this-alias', JSON.stringify({ target: 'inner', mode: 'read-only' }));
+assert.strictEqual(run(nestedOk), 0, 'a nested container with an alias must pass');
+
+const nestedBad = mkTree();
+put(nestedBad, 'private/vendor/inner/this.json', manifest());
+put(nestedBad, 'private/vendor/inner/private/brain/inner.json', record('brain', 'inner', sha('inner')));
+put(nestedBad, 'private/vendor/inner/private/k/inner.bin', 'inner');
+assert.strictEqual(run(nestedBad), 1, 'a nested container with no reference must fail');
+assert.match(out(nestedBad), /this_nested_unreferenced/, 'the refusal must be this_nested_unreferenced');
+
+const nestedClaim = claimTree();
+const inner = path.join(nestedClaim, 'private/vendor/inner');
+put(inner, 'this.json', manifest());
+put(inner, 'private/brain/inner.json', record('brain', 'inner', sha('inner')));
+put(inner, 'private/k/inner.bin', 'inner');
+const innerIdentity = contentRoot(inner);
+const refClaim = { kind: 'claim', subject: '@dhaupin/inner', producer: 'test', at: '2026-12-05T00:00:00Z',
+  meta: { identity: innerIdentity, claimant: 'dhaupin', proof: { kind: 'none', ref: null }, supersedes: null } };
+refClaim.payload = { sha256: bodySha(refClaim), location: 'private/claims/dhaupin/inner/1.json' };
+refClaim.id = `sha256:${refClaim.payload.sha256}:claim`;
+put(nestedClaim, refClaim.payload.location, JSON.stringify(refClaim));
+assert.strictEqual(run(nestedClaim), 0, 'a nested container named by a claim must pass');
+
+
+for (const d of [clean, stale, undeclared, missingSchema, aliasOk.base, aliasMissing.base, aliasChain.base, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, driftTree, scopeOkTree, scopeBadTree, remotePayload, rootOk, rootDeclared, rootBad, nestedOk, nestedBad, nestedClaim]) fs.rmSync(d, { recursive: true, force: true });
+console.log('DOCTOR TEST: PASS (33 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, identity drift, escalation scope ok/bad, remote payload, root carrier ok/declared/bad, nested alias/reference/missing)');

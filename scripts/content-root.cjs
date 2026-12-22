@@ -3,7 +3,8 @@
 // local/ and util/ are excluded - a root that includes machine-local content
 // changes per machine and would make every claim unverifiable. Claims are excluded
 // for the same reason: naming a tree must not change what the tree is, or every
-// claim is drifted the moment it is written.
+// claim is drifted the moment it is written. Nested containers are excluded
+// for the same reason: a tree is not content.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -14,8 +15,11 @@ const STATES = ['public', 'staging', 'private'];
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) walk(p, out);
-    else if (e.name.endsWith('.json')) out.push(p);
+    if (e.isDirectory()) {
+      // A nested container is a separate tree: its bytes belong to its own root.
+      if (fs.existsSync(path.join(p, 'this.json'))) continue;
+      walk(p, out);
+    } else if (e.name.endsWith('.json')) out.push(p);
   }
   return out;
 }

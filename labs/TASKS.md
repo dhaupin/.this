@@ -238,3 +238,13 @@ The registry test caught a real bug in the first cut of the drift check: `conten
 ## 2026-12-22 - RFC 0001 drafted for #39 and #40
 
 `labs/rfcs/0001-carrier-and-nested-containers.md` proposes the container/carrier split (law 1 scoped to the container, a closed default carrier set that includes `.agents/`, an optional manifest `carrier` list for the long tail, `this_root_entry`) and the nested-container rule (a nested `this.json` is a reference, excluded from the outer root, with `this_nested_unreferenced` when no alias or claim points at it). The RFC carries the exact spec text and the implementation plan. The spec and code are unchanged until the owner accepts; that is the RFC rule, not hesitation.
+
+## 2026-12-22 - RFC 0001 applied
+
+Law 1 is now scoped to the container: the manifest, the states, `util/`, and carrier metadata. The default carrier set is `.git/`, `.gitignore`, `.gitattributes`, `.gitmodules`, `.hg/`, `.svn/`, `.github/`, `.agents/`; a manifest may declare more under `carrier`. The doctor throws `this_root_entry` for anything else.
+
+A nested `this.json` is a reference: the outer walker stops at it, `contentRoot` excludes it, and the outer must point at it with an alias or a claim; otherwise `this_nested_unreferenced`. A claim naming a nested identity is skipped by `this_identity_drift`, because it is a reference, not a self-claim.
+
+One migration the RFC under-called: `kinds/` at a container root is now `this_root_entry`. Schemas are tooling, so a standalone tree keeps them under `util/kinds/`; the repository's own `kinds/` stays above `.this/` as the reference layout. The README quick start and the test trees moved accordingly, and the alias fixtures now put their targets outside the container instead of at its root.
+
+Fixtures: default carrier (`.git/`, `.agents/`, `.gitignore`) passes; a declared `.vscode/` passes; `notes/` fails `this_root_entry`; a nested container with an alias passes; one with a claim passes; one with neither fails `this_nested_unreferenced`; a nested container no longer moves the outer root while the inner root still moves. Counts: **45 codes, 24 implemented, 21 adopter-enforced**.

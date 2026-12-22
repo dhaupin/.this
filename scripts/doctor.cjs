@@ -11,7 +11,9 @@ const { contentRoot } = require('./content-root.cjs');
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const STATES = ['public', 'staging', 'private', 'local'];
-const ALLOWED = new Set(['spec', 'states', 'kinds', 'dialects', 'taxonomy', 'forges', 'roles', 'shards', 'registry']);
+const CONTENT_STATES = ['public', 'staging', 'private'];
+const DEFAULT_CARRIER = new Set(['.git', '.gitignore', '.gitattributes', '.gitmodules', '.hg', '.svn', '.github', '.agents']);
+const ALLOWED = new Set(['spec', 'states', 'kinds', 'dialects', 'taxonomy', 'forges', 'roles', 'shards', 'registry', 'carrier']);
 const RECORD_FIELDS = ['id', 'kind', 'subject', 'producer', 'at', 'payload'];
 
 function findSchema(root, rel) {
@@ -24,11 +26,35 @@ function findSchema(root, rel) {
 
 const jsonPointer = (p) => (p === '$' ? '' : '#' + p.slice(2));
 
-function walk(dir, out = []) {
+function walk(dir, out = [], stopAtContainer = false) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) walk(p, out);
-    else if (e.name.endsWith('.json')) out.push(p);
+    if (e.isDirectory()) {
+      if (stopAtContainer && fs.existsSync(path.join(p, 'this.json'))) continue;
+      walk(p, out, stopAtContainer);
+    } else if (e.name.endsWith('.json')) out.push(p);
+  }
+  return out;
+}
+
+function collectAliases(dir, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isSymbolicLink()) { out.push(p); continue; }
+    if (e.isDirectory()) {
+      if (fs.existsSync(path.join(p, 'this.json'))) continue;
+      collectAliases(p, out);
+    } else if (e.name.endsWith('.this-alias')) out.push(p);
+  }
+  return out;
+}
+
+function findContainers(dir, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory()) continue;
+    const p = path.join(dir, e.name);
+    if (fs.existsSync(path.join(p, 'this.json'))) { out.push(p); continue; }
+    findContainers(p, out);
   }
   return out;
 }
@@ -45,7 +71,8 @@ function doctor(root) {
   try { m = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); }
   catch (e) { add('this_schema_invalid', 'this.json', 'unparseable: ' + e.message); return { found, fatal: true }; }
 
-  const manifestSchemaPath = findSchema(root, 'kinds/manifest.schema.json');
+  const manifestSchemaPath = findSchema(root, 'kinds/manifest.schema.json')
+    || findSchema(root, 'util/kinds/manifest.schema.json');
   let manifestSchema = null;
   if (manifestSchemaPath) {
     try { manifestSchema = JSON.parse(fs.readFileSync(manifestSchemaPath, 'utf8')); }
@@ -60,6 +87,20 @@ function doctor(root) {
   }
   if (!manifestSchema && (!m.kinds || typeof m.kinds !== 'object' || !Object.keys(m.kinds).length)) {
     add('this_schema_invalid', 'this.json', 'kinds is required');
+  }
+
+  const declaredCarrier = new Set(Array.isArray(m.carrier) ? m.carrier.filter((x) => typeof x === 'string') : []);
+  const rootAllowed = new Set(['this.json', ...STATES, 'util', ...DEFAULT_CARRIER, ...declaredCarrier]);
+  for (const e of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!rootAllowed.has(e.name)) {
+      add('this_root_entry', e.name, 'root entries are the manifest, states, util/, and carrier metadata');
+    }
+  }
+
+  const nested = [];
+  for (const st of CONTENT_STATES) {
+    const dir = path.join(root, st);
+    if (fs.existsSync(dir)) findContainers(dir, nested);
   }
 
   const kinds = m.kinds || {};
@@ -95,28 +136,27 @@ function doctor(root) {
   // Aliases: a symlink or a `.this-alias` pointer, read-only by default.
   // Depth is one - a target that is itself an alias is a configuration problem,
   // not a feature - and a target that does not resolve is not "empty".
+  const aliases = [];
   for (const st of STATES) {
     const dir = path.join(root, st);
-    if (!fs.existsSync(dir)) continue;
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, e.name);
-      const rel = path.relative(root, p).split(path.sep).join('/');
-      if (e.isSymbolicLink()) {
-        if (!fs.existsSync(p)) { add('this_node_unresolved', rel, 'alias target does not exist'); continue; }
-        const real = fs.realpathSync(p);
-        if (fs.lstatSync(real).isSymbolicLink()) add('this_alias_cycle', rel, 'alias target is itself an alias');
-        continue;
-      }
-      if (!e.name.endsWith('.this-alias')) continue;
-      let a;
-      try { a = JSON.parse(fs.readFileSync(p, 'utf8')); }
-      catch (err) { add('this_schema_invalid', rel, 'unparseable alias: ' + err.message); continue; }
-      if (typeof a.target !== 'string' || !a.target) { add('this_schema_invalid', rel, 'alias target is required'); continue; }
-      if (a.mode && !['read-only', 'read-write'].includes(a.mode)) add('this_schema_invalid', rel, `alias mode must be read-only or read-write, got ${a.mode}`);
-      if (a.target.endsWith('.this-alias')) add('this_alias_cycle', rel, 'alias target is itself an alias');
-      const target = path.resolve(path.dirname(p), a.target);
-      if (!fs.existsSync(target)) add('this_node_unresolved', rel, `alias target does not exist: ${a.target}`);
+    if (fs.existsSync(dir)) collectAliases(dir, aliases);
+  }
+  for (const p of aliases) {
+    const rel = path.relative(root, p).split(path.sep).join('/');
+    if (fs.lstatSync(p).isSymbolicLink()) {
+      if (!fs.existsSync(p)) { add('this_node_unresolved', rel, 'alias target does not exist'); continue; }
+      const real = fs.realpathSync(p);
+      if (fs.lstatSync(real).isSymbolicLink()) add('this_alias_cycle', rel, 'alias target is itself an alias');
+      continue;
     }
+    let a;
+    try { a = JSON.parse(fs.readFileSync(p, 'utf8')); }
+    catch (err) { add('this_schema_invalid', rel, 'unparseable alias: ' + err.message); continue; }
+    if (typeof a.target !== 'string' || !a.target) { add('this_schema_invalid', rel, 'alias target is required'); continue; }
+    if (a.mode && !['read-only', 'read-write'].includes(a.mode)) add('this_schema_invalid', rel, `alias mode must be read-only or read-write, got ${a.mode}`);
+    if (a.target.endsWith('.this-alias')) add('this_alias_cycle', rel, 'alias target is itself an alias');
+    const target = path.resolve(path.dirname(p), a.target);
+    if (!fs.existsSync(target)) add('this_node_unresolved', rel, `alias target does not exist: ${a.target}`);
   }
 
   const ids = new Map();
@@ -126,7 +166,7 @@ function doctor(root) {
   for (const st of STATES) {
     const dir = path.join(root, st);
     if (!fs.existsSync(dir)) continue;
-    for (const file of walk(dir)) {
+    for (const file of walk(dir, [], true)) {
       const rel = path.relative(root, file).split(path.sep).join('/');
       let r;
       try { r = JSON.parse(fs.readFileSync(file, 'utf8')); }
@@ -196,6 +236,32 @@ function doctor(root) {
     }
   }
 
+  const aliasTargets = new Set();
+  for (const p of aliases) {
+    try {
+      if (fs.lstatSync(p).isSymbolicLink()) {
+        if (fs.existsSync(p)) aliasTargets.add(fs.realpathSync(p));
+      } else {
+        const a = JSON.parse(fs.readFileSync(p, 'utf8'));
+        if (typeof a.target === 'string' && a.target) {
+          const t = path.resolve(path.dirname(p), a.target);
+          if (fs.existsSync(t)) aliasTargets.add(fs.realpathSync(t));
+        }
+      }
+    } catch {}
+  }
+  const claimIdentities = new Set(claims.map((c) => c.r.meta && c.r.meta.identity).filter(Boolean));
+  const nestedIdentities = new Set();
+  for (const c of nested) {
+    const real = fs.realpathSync(c);
+    let identity = null;
+    try { identity = contentRoot(c); } catch {}
+    if (identity) nestedIdentities.add(identity);
+    if (!aliasTargets.has(real) && !(identity && claimIdentities.has(identity))) {
+      add('this_nested_unreferenced', path.relative(root, c).split(path.sep).join('/'), 'nested container has no alias or claim');
+    }
+  }
+
   if (claims.length) {
     const identity = contentRoot(root);
     // Only the head of each name's chain is a current claim; older claims record
@@ -203,6 +269,7 @@ function doctor(root) {
     const superseded = new Set(claims.map((c) => c.r.meta && c.r.meta.supersedes).filter(Boolean));
     for (const { rel, r } of claims) {
       if (superseded.has(r.id)) continue;
+      if (r.meta && nestedIdentities.has(r.meta.identity)) continue;
       if (r.meta && typeof r.meta.identity === 'string' && r.meta.identity !== identity) {
         add('this_identity_drift', rel, `claim names ${r.meta.identity}, tree is ${identity}`);
       }

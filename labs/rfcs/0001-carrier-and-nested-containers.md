@@ -1,8 +1,8 @@
 # RFC 0001 - Carrier metadata and nested containers
 
-- **Status:** proposed
+- **Status:** accepted, applied in SPEC 3.0.0-rc1
 - **Issues:** #39 (law 1 has no refusal), #40 (a nested `.this/` is not representable)
-- **Sections touched:** §2 law 1, §3, §5, §6.1, §11, §18, §21
+- **Sections touched:** §2 law 1, §3, §5, §11, §15.1, §15.7, §18
 - **Version:** additive to 3.0.0-rc1. No existing shape changes; two new refusal codes.
 
 ## Problem
@@ -110,7 +110,7 @@ Both are additive to §18. The ledger goes 43 -> 45.
 
 > `carrier` - optional. Root entries the carrier requires beyond the default set. One path segment each, no `/`, not `.` or `..`, unique.
 
-**§6.1** add to the exclusions:
+**§15.1** add to the exclusions:
 
 > A nested container (a directory containing `this.json`) is excluded from the content root. A tree is not content; it is referenced by its identity.
 
@@ -123,7 +123,7 @@ Both are additive to §18. The ledger goes 43 -> 45.
 > | `this_root_entry` | a root entry is not the manifest, a state, `util/`, or carrier metadata |
 > | `this_nested_unreferenced` | a nested container has no alias or claim |
 
-**§21** note: nested containers are not subtree claims; §15.7 remains about a claim pointing at a subtree.
+**§15.7** note: nested containers are not subtree claims; §15.7 remains about a claim pointing at a subtree.
 
 ## Who it helps
 
@@ -144,8 +144,12 @@ Every adopter whose container is a repository root, and every adopter with a mon
 3. `scripts/doctor.cjs`: add `carrier` to `ALLOWED`; check root entries; stop `walk` at a nested `this.json`; require an alias or claim for each nested container.
 4. `scripts/content-root.cjs`: stop `triples` at a nested `this.json`.
 5. Fixtures: a root with `.git/` passes; a root with `notes/` fails `this_root_entry`; a default `.agents/` passes; a nested container with an alias passes; one without fails `this_nested_unreferenced`; a nested container no longer moves the outer root.
-6. `REFUSALS.md`, `labs/coverage.md`: 45 codes, 24 implemented / 21 adopter (or whatever the split is after the doctor implements both).
+6. `REFUSALS.md`, `labs/coverage.md`: 45 codes, 24 implemented / 21 adopter.
 7. `AGENTS.md`: law 1 wording, and the state-of-the-build counts.
+
+## Applied
+
+Applied in the same change that accepted this RFC: `SPEC.md` law 1, §3, §5, §11, §15.1, §15.7 and §18; `kinds/manifest.schema.json`; `scripts/doctor.cjs`; `scripts/content-root.cjs`; and fixtures in `scripts/doctor.test.cjs` and `scripts/content-root.test.cjs`. A standalone container puts its schemas under `util/kinds/`; the repository's own `kinds/` stays above `.this/`.
 
 ## Alternatives considered
 

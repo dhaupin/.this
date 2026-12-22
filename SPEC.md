@@ -26,7 +26,11 @@ This is a **release candidate**. The shapes are frozen for implementers: every r
       local/           a state, never committed
       staging/         a state, explicitly disposable
 
-Nothing else lives at the root. A state contains namespaces; a namespace contains data, an optional `boot/`, and optionally its own `snapshots/`. History is a namespace's, not the tree's: there is no tree-level `snapshots/`, because a capture belongs to the thing it captured.
+Nothing else lives at the container root. A **carrier** is whatever holds the container: a VCS, a forge, an archive, an agent harness. **Carrier metadata** is a root entry the carrier requires and the container never reads. It is not content and it is not hashed. The default set is `.git/`, `.gitignore`, `.gitattributes`, `.gitmodules`, `.hg/`, `.svn/`, `.github/`, `.agents/`; a manifest may declare more under `carrier` (§5). Any other root entry is `this_root_entry`.
+
+If the repository root holds anything else - a README, a license, CI config, agent skills - the container is a subdirectory (`repo/.this/`). The container root is never a general project directory.
+
+A state contains namespaces; a namespace contains data, an optional `boot/`, and optionally its own `snapshots/`. History is a namespace's, not the tree's: there is no tree-level `snapshots/`, because a capture belongs to the thing it captured.
 
     .this/private/keystone/
       identity.md guidance.md scope.md chain.md     data: flat, readable
@@ -36,7 +40,7 @@ Nothing else lives at the root. A state contains namespaces; a namespace contain
 
 ## 2. Rules
 
-1. **Nothing at the root but states, `util/` and the manifest.**
+1. **Nothing at the container root but the manifest, the states, `util/`, and the carrier's metadata.**
 2. **A state is a claim about audience or readiness, and the path is the claim.** `public` means safe for a stranger to read; `staging` means not yet blessed.
 3. **Never the payload.** A record names an artifact and proves it with a hash; the bytes stay where they were made.
 4. **Provenance is required.** A record that cannot say what produced it is a file, not a record.
@@ -110,7 +114,10 @@ Five, not more. A new need either fits one of these or it is not this spec's bus
 - `kinds` declares what the tree may hold. An undeclared kind is refused. A kind without a `purpose` is refused: a kind nobody can explain is a folder. A kind without a `schema` is refused at declaration.
 - `states` may be omitted; the default four apply.
 - `taxonomy` is optional and native (§12).
+- `carrier` is optional. It lists root entries the carrier requires beyond the default set (§3): one path segment each, no `/`, not `.` or `..`, unique. A carrier entry is not content and is not hashed.
 - Unknown fields are refused rather than ignored, so a typo cannot silently disable a rule.
+
+A `schema` path resolves inside the container first, then one level above it. The reference layout keeps the schemas above the container (`repo/kinds/`); a standalone container puts them under `util/kinds/`. A schema directory at the container root is `this_root_entry`.
 
 ## 6. The record
 
@@ -227,6 +234,8 @@ Nobody moves their files for an untested folder. An alias lets `.this/` describe
 - **Provenance records the hop.** A record written through an alias names the target in `meta.alias`.
 - The pointer form sits **beside** the aliased name (`keystone.this-alias`), never inside it - the alias occupies the path it names.
 
+**Nested containers.** A directory inside a state that contains its own `this.json` is a **nested container**. The outer tree does not walk it: the inner subtree is excluded from the outer content root (§15.1), and the outer points at the inner identity with an alias or a claim. A nested container with neither is `this_nested_unreferenced`. The inner keeps its own carrier, claim and root; the outer doctor verifies the reference, not the inner tree. To absorb bytes, vendor them without a `this.json` - a tree is referenced, not absorbed.
+
 **Evidence aliases.** A tree may point at evidence it does not own - a build log, an audit export, a test report - with the same alias shape. The results folder itself is out of scope; the link is not. An evidence link carries its own fields, so a reader knows what it proves without opening the target:
 
     "meta": { "evidence": { "what": "build log for release 1.9.0",
@@ -317,7 +326,7 @@ Every `.this/` has an identity from birth, whether or not anyone names it:
 
     identity = this:sha256:<content root>
 
-The **content root** is a Merkle hash over the manifest and the declared records, and it **excludes `local/`, `util/` and `claim` records**:
+The **content root** is a Merkle hash over the manifest and the declared records, and it **excludes `local/`, `util/`, `claim` records, and nested containers**:
 
     contentRoot = sha256( manifest.sha256 ||
                           sort( kind + ":" + subject + ":" + payload.sha256
@@ -326,6 +335,8 @@ The **content root** is a Merkle hash over the manifest and the declared records
 Triples sort byte-wise and identical triples are deduplicated, so a record that appears twice contributes once; a subject with two payloads contributes two triples and therefore a different root.
 
 Excluding `local/` is the whole property, not a detail: a root that includes machine-local content changes per machine, which would make every claim unverifiable. `util/` is excluded for the same reason - tooling is not content. A **claim is excluded because a name is not content**: if naming a tree moved its root, the identity recorded in the claim would be wrong the moment the claim was written, and every claimed tree would be `this_identity_drift` on the next read. Excluding claims is what makes "the identity never changes" true.
+
+A **nested container** is a directory inside a state that contains its own `this.json`. It is excluded for the same reason a claim is: a tree is not content. The outer tree references its identity (§11); it does not absorb its bytes. Including a nested tree would make the outer root move whenever the inner changed, which is exactly the drift the exclusion prevents.
 
 A **name** is a claim layered on the identity: `@scope/name`. A tree without a claim reports as `this:unclaimed` and is still addressable by identity. That is what capture means - the tree was never invisible.
 
@@ -370,7 +381,7 @@ The store and the named tree are separate. The index and chain live in the store
 
 ### 15.7 TBA
 
-Whether a claim may point at a subtree rather than a whole `.this/`. Whether the registry index is signed as a whole. How a registry is discovered - it is a node, so §12 answers it.
+Whether a claim may point at a subtree rather than a whole `.this/`. (Nested containers are not subtree claims; §11 covers them.) Whether the registry index is signed as a whole. How a registry is discovered - it is a node, so §12 answers it.
 
 ## 16. Secrets
 
@@ -477,6 +488,8 @@ Every refusal is a named code, and a code exists here before it is thrown.
 | `this_record_missing` | an artifact with no record |
 | `this_duplicate_id` | two records share one id |
 | `this_node_unresolved` | a declared node cannot be reached |
+| `this_root_entry` | a root entry is not the manifest, a state, `util/`, or carrier metadata |
+| `this_nested_unreferenced` | a nested container has no alias or claim |
 | `this_scale_cycle` | scale declarations form a cycle |
 | `this_taxonomy_invalid` | a taxonomy names a state or an undeclared group |
 | `this_dialect_unknown` | a required dialect is not implemented |
