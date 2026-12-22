@@ -47,7 +47,7 @@ A state contains namespaces; a namespace contains data, an optional `boot/`, and
 5. **A capture is immutable.** `boot/` is live and may change; `snapshots/` is history and may not.
 6. **Deletion is recorded, never implied.** Silence is not a deletion; it is a bug that looks like one.
 7. **Nothing blessed may reference staging.** A `public/` or `private/` record whose refs point into `staging/` is refused (`this_ref_staging`).
-8. **One writer per fact.** The tool that knows a thing writes it; nobody re-derives what someone else wrote.
+8. **One writer per fact.** The tool that knows a thing writes it; nobody re-derives what someone else wrote. A tree may declare `writers` in the manifest, one tool id per kind. A record whose `producer` does not name its kind's writer is `this_writer_mismatch`. A kind with no declared writer is unchecked.
 9. **One resolver.** Edges resolve through one grammar. A second resolver is how a graph becomes a pile.
 10. **Adoption is one-way.** A consumer adopts the spec; the spec does not adopt a consumer's shape. What serves one tree is that tree's dialect, not a spec change.
 11. **A tier is a group, not a scope.** A platform's free/pro/enterprise or dev/stage/prod is a taxonomy inside a scale. The spec never learns their names.
@@ -117,6 +117,7 @@ Five, not more. A new need either fits one of these or it is not this spec's bus
 - `states` may be omitted; the default four apply.
 - `taxonomy` is optional and native (§12).
 - `carrier` is optional. It lists root entries the carrier requires beyond the default set (§3): one path segment each, no `/`, not `.` or `..`, unique. A carrier entry is not content and is not hashed.
+- `writers` is optional. A map from kind to the tool id that owns it. The producer of a record of that kind must equal the id, or start with `<id> ` or `<id>/`. A kind with no declared writer is unchecked.
 - Unknown fields are refused rather than ignored, so a typo cannot silently disable a rule.
 
 A `schema` path resolves inside the container first, then one level above it. The reference layout keeps the schemas above the container (`repo/kinds/`); a standalone container puts them under `util/kinds/`. A schema directory at the container root is `this_root_entry`.
@@ -519,6 +520,7 @@ Every refusal is a named code, and a code exists here before it is thrown.
 | --- | --- |
 | `this_kind_undeclared` | a record's kind is not in the manifest |
 | `this_schema_invalid` | a record or manifest fails its schema |
+| `this_writer_mismatch` | a record's producer does not name its kind's declared writer |
 | `this_payload_missing` | a record names bytes that are not there |
 | `this_ref_unresolved` | a ref target does not resolve |
 | `this_stale` | a payload no longer hashes to its record |

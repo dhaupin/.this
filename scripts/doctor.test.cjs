@@ -17,6 +17,9 @@ const manifest = (extra = {}) => JSON.stringify({ spec: '3.0.0',
 const record = (kind, subject, payloadSha) => JSON.stringify({ id: `sha256:${payloadSha}:${kind}`,
   kind, subject, producer: 'test', at: '2026-12-05T00:00:00Z',
   payload: { sha256: payloadSha, location: `private/k/${subject}.bin` } });
+const recordFrom = (kind, subject, payloadSha, producer) => JSON.stringify({ id: `sha256:${payloadSha}:${kind}`,
+  kind, subject, producer, at: '2026-12-05T00:00:00Z',
+  payload: { sha256: payloadSha, location: `private/k/${subject}.bin` } });
 
 const clean = mk();
 put(clean, 'this.json', manifest());
@@ -293,6 +296,23 @@ refClaim.id = `sha256:${refClaim.payload.sha256}:claim`;
 put(nestedClaim, refClaim.payload.location, JSON.stringify(refClaim));
 assert.strictEqual(run(nestedClaim), 0, 'a nested container named by a claim must pass');
 
+// Rule 8 is checkable when a tree declares writers.
+const writerOk = mkTree({ writers: { brain: 'vant' } });
+put(writerOk, 'private/k/w.bin', 'w');
+put(writerOk, 'private/k/brain/w.json', recordFrom('brain', 'w', sha('w'), 'vant horcrux create 0.4.1'));
+assert.strictEqual(run(writerOk), 0, 'a record from its kind\'s writer must pass');
 
-for (const d of [clean, stale, undeclared, missingSchema, aliasOk.base, aliasMissing.base, aliasChain.base, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, driftTree, scopeOkTree, scopeBadTree, remotePayload, rootOk, rootDeclared, rootBad, nestedOk, nestedBad, nestedClaim]) fs.rmSync(d, { recursive: true, force: true });
-console.log('DOCTOR TEST: PASS (33 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, identity drift, escalation scope ok/bad, remote payload, root carrier ok/declared/bad, nested alias/reference/missing)');
+const writerSlash = mkTree({ writers: { brain: 'vant' } });
+put(writerSlash, 'private/k/w.bin', 'w');
+put(writerSlash, 'private/k/brain/w.json', recordFrom('brain', 'w', sha('w'), 'vant/0.4.1'));
+assert.strictEqual(run(writerSlash), 0, 'a writer id with a slash version must pass');
+
+const writerBad = mkTree({ writers: { brain: 'vant' } });
+put(writerBad, 'private/k/w.bin', 'w');
+put(writerBad, 'private/k/brain/w.json', recordFrom('brain', 'w', sha('w'), 'this-core 3.0.0'));
+assert.strictEqual(run(writerBad), 1, 'a record from another tool must fail');
+assert.match(out(writerBad), /this_writer_mismatch/, 'the refusal must be this_writer_mismatch');
+
+
+for (const d of [clean, stale, undeclared, missingSchema, aliasOk.base, aliasMissing.base, aliasChain.base, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, driftTree, scopeOkTree, scopeBadTree, remotePayload, rootOk, rootDeclared, rootBad, nestedOk, nestedBad, nestedClaim, writerOk, writerSlash, writerBad]) fs.rmSync(d, { recursive: true, force: true });
+console.log('DOCTOR TEST: PASS (36 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, identity drift, escalation scope ok/bad, remote payload, root carrier ok/declared/bad, nested alias/reference/missing, writer ok/slash/bad)');

@@ -70,7 +70,7 @@ Nothing else lives at the root.
 
 ## Read next
 
-- **[SPEC.md](SPEC.md)** - 21 sections, 12 laws, 45 named refusals. The rules.
+- **[SPEC.md](SPEC.md)** - 21 sections, 12 laws, 46 named refusals. The rules.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** - how to report a gap or propose a direction, and what will be refused.
 - **[AGENTS.md](AGENTS.md)** - for agents working in this repository.
 - **[labs/coverage.md](labs/coverage.md)** - what is defined, stubbed, TBA and open, with owners.

@@ -32,6 +32,13 @@
       },
       "uniqueItems": true
     },
+    "writers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]*$"
+      }
+    },
     "kinds": {
       "type": "object",
       "required": [

@@ -67,6 +67,15 @@ assert.ok(errs(manifestSchema, carrierManifest(['../escape'])).length,
   'a carrier entry may not be a path');
 assert.ok(errs(manifestSchema, carrierManifest(['.agents', '.agents'])).length,
   'a carrier entry may not repeat');
+assert.deepStrictEqual(errs(manifestSchema, { spec: '3.0.0',
+  kinds: { tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' } },
+  writers: { tombstone: 'this-core' } }), [], 'a writers map must validate');
+assert.ok(errs(manifestSchema, { spec: '3.0.0',
+  kinds: { tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' } },
+  writers: { tombstone: 'This Core!' } }).length, 'a writer id must be a lowercase tool id');
+assert.ok(errs(manifestSchema, { spec: '3.0.0',
+  kinds: { tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' } },
+  writers: { tombstone: 1 } }).length, 'a writer id must be a string');
 assert.deepStrictEqual(check(path.join(kinds, 'manifest.schema.json'),
   JSON.parse(fs.readFileSync(path.join(root, '.this', 'this.json'), 'utf8'))), [],
   'the dogfood manifest must validate against manifest.schema.json');

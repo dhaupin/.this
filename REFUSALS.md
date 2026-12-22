@@ -7,11 +7,12 @@ Every refusal in `SPEC.md` §18, with one of two statuses and the reason.
 
 The rule this file exists to enforce: **a code is either thrown by code here, or it says who throws it.** Silence is not a status. `scripts/check-coverage.cjs` fails if a code is missing, duplicated, invented, or if an `implemented` row names a script that does not exist.
 
-Current: **24 implemented, 21 adopter-enforced, 45 total.**
+Current: **25 implemented, 21 adopter-enforced, 46 total.**
 
 | code | status | where | why |
 | --- | --- | --- | --- |
 | `this_kind_undeclared` | implemented | scripts/doctor.cjs | a record's kind is not in the manifest |
+| `this_writer_mismatch` | implemented | scripts/doctor.cjs | a record's producer does not name its kind's declared writer |
 | `this_schema_invalid` | implemented | scripts/doctor.cjs, scripts/registry.cjs | manifest, record and chain shape, validated against the declared schema |
 | `this_payload_missing` | implemented | scripts/doctor.cjs | a record names bytes that are not there |
 | `this_ref_unresolved` | implemented | scripts/doctor.cjs | a ref target is not in the tree |

@@ -276,3 +276,7 @@ Defined in §15.1 and tightened in `kinds/claim.schema.json`: `this:sha256:<cont
 ## 2026-12-22 - the secret resolver contract
 
 #24: §16.4 now defines the adapter shape without making the spec a secret store. A resolver takes a `secretRef` and returns value bytes, or fails. `env` is the variable's bytes; `file` is the file's bytes with one trailing newline removed; `provider` is a URI whose scheme the adapter understands, and the spec defines no schemes. `fingerprint` is `sha256:` plus the first 16 lowercase hex of the value's SHA-256; a miss is `this_secret_fingerprint_mismatch`, an unresolvable ref is `this_secret_unresolved`. The §16.6 provider question is answered - a provider is a URI, not a registered adapter kind - so it leaves the TBA list.
+
+## 2026-12-22 - RFC 0002 applied
+
+Rule 8 is checkable. An optional manifest `writers` map names the tool id that owns each kind, and `this_writer_mismatch` refuses a record whose producer does not name it. `vant`, `vant horcrux create 0.4.1` and `vant/0.4.1` all match; `this-core 3.0.0` does not. A kind with no declared writer stays unchecked, so a tree that does not use the field is unchanged. Counts: **46 codes, 25 implemented, 21 adopter-enforced**.

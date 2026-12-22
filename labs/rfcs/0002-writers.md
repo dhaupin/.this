@@ -1,6 +1,6 @@
 # RFC 0002 - One writer per fact is checkable
 
-- **Status:** proposed
+- **Status:** accepted, applied in SPEC 3.0.0-rc1
 - **Issue:** #5 (rule 8 has no lint and no refusal)
 - **Sections touched:** §2 rule 8, §5, §18
 - **Version:** additive. One optional top-level field and one new refusal code.
@@ -64,6 +64,10 @@ Every adopter with more than one tool writing records: vant writes the brain, th
 4. Fixtures: a brain record from `vant ...` passes; from `this-core ...` fails; a kind with no writer is unchecked.
 5. `REFUSALS.md`, `labs/coverage.md`: 46 codes, 25 implemented, 21 adopter.
 6. `AGENTS.md`: counts.
+
+## Applied
+
+Applied in the change that accepted this RFC: `SPEC.md` rule 8, §5 and §18; `kinds/manifest.schema.json`; `scripts/doctor.cjs`; fixtures in `scripts/doctor.test.cjs` and `scripts/schema.test.cjs`. Counts: 46 codes, 25 implemented, 21 adopter-enforced.
 
 ## Alternatives considered
 

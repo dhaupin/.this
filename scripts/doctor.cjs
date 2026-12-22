@@ -13,7 +13,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const STATES = ['public', 'staging', 'private', 'local'];
 const CONTENT_STATES = ['public', 'staging', 'private'];
 const DEFAULT_CARRIER = new Set(['.git', '.gitignore', '.gitattributes', '.gitmodules', '.hg', '.svn', '.github', '.agents']);
-const ALLOWED = new Set(['spec', 'states', 'kinds', 'dialects', 'taxonomy', 'forges', 'roles', 'shards', 'registry', 'carrier']);
+const ALLOWED = new Set(['spec', 'states', 'kinds', 'dialects', 'taxonomy', 'forges', 'roles', 'shards', 'registry', 'carrier', 'writers']);
 const RECORD_FIELDS = ['id', 'kind', 'subject', 'producer', 'at', 'payload'];
 
 function findSchema(root, rel) {
@@ -189,6 +189,13 @@ function doctor(root) {
         for (const f of RECORD_FIELDS) if (!r[f]) add('this_schema_invalid', rel, `missing ${f}`);
       }
       if (!kinds[r.kind]) add('this_kind_undeclared', rel, `kind not declared: ${r.kind}`);
+      const writer = m.writers && typeof m.writers === 'object' ? m.writers[r.kind] : null;
+      if (typeof writer === 'string' && writer) {
+        const prod = typeof r.producer === 'string' ? r.producer : '';
+        if (!(prod === writer || prod.startsWith(writer + ' ') || prod.startsWith(writer + '/'))) {
+          add('this_writer_mismatch', rel, `producer ${prod || '(missing)'} does not name the writer ${writer} for kind ${r.kind}`);
+        }
+      }
       for (const s of lintRecord(r)) add('this_secret_in_record', `${rel}#${s.path}`, s.reason);
       if (r.kind === 'claim') claims.push({ rel, r });
       if (r.meta && r.kind === 'grant') {

@@ -11,7 +11,7 @@ Repo **`dhaupin/.this`** (local path `/workspace/family/this`), branch `staging`
 | surface | state |
 | --- | --- |
 | `SPEC.md` | 21 sections, 12 laws, 43 refusals, 3.0.0-rc1 |
-| `REFUSALS.md` | **24 implemented, 21 adopter-enforced**, guarded by `check-coverage.cjs` |
+| `REFUSALS.md` | **25 implemented, 21 adopter-enforced**, guarded by `check-coverage.cjs` |
 | `kinds/` | 11 JSON Schemas (10 kinds + manifest), draft 2020-12 |
 | `scripts/` | 7 guards, every one with must-fail cases |
 | CI | all guards + dogfood doctor + dogfood identity |
@@ -43,7 +43,7 @@ Guards and what they prove:
 
 ## The honest metric
 
-**24 of 45 refusals are thrown by code here.** The other 21 say who throws them. The next jumps, in order of cost:
+**25 of 46 refusals are thrown by code here.** The other 21 say who throws them. The next jumps, in order of cost:
 
 1. `this_record_missing` - blocked on a definition ("what counts as an artifact"), and note it would make our own `boot/README.md` red today, which is the right outcome but needs the rule sharpened first.
 2. `this_origin_drift` - needs #35; the content-root half is now enforced as `this_identity_drift`.
