@@ -24,10 +24,13 @@ function chain(dir) {
 }
 const entryHash = (e) => sha(JSON.stringify([e.seq, e.prev, e.name, e.identity, e.claim, e.at]));
 
-function claim(root, name, proof, opts = {}) {
+// registryDir is the store (index.json and chain.json at its root); treeRoot is the
+// .this/ tree being named. They are deliberately separate: a registry must never
+// write into the root of the tree it names (law 1), and the claim record belongs in
+// the named tree at private/claims/...
+function claim(registryDir, treeRoot, name, proof, opts = {}) {
   if (!NAME.test(name)) fail('this_name_invalid', `bad name: ${name}`);
-  const regDir = path.join(root, 'registry');
-  const index = load(regDir);
+  const index = load(registryDir);
   if (!Array.isArray(index.accepts) || !index.accepts.length) index.accepts = PROOFS.slice();
   const [kind, ...rest] = String(proof).split(':');
   const ref = rest.join(':');
@@ -39,7 +42,7 @@ function claim(root, name, proof, opts = {}) {
   if (last && !opts.supersede) fail('this_name_taken', `${name} already claimed by ${last.claim}`);
   if (last && opts.supersede !== last.claim) fail('this_claim_cycle', `supersede must name the current claim ${last.claim}`);
 
-  const identity = contentRoot(root);
+  const identity = contentRoot(treeRoot);
   const at = new Date().toISOString();
   const body = { kind: 'claim', subject: name, producer: 'this-core 3.0.0', at,
     meta: { identity, claimant: opts.claimant || 'unknown',
@@ -49,34 +52,34 @@ function claim(root, name, proof, opts = {}) {
     payload: { sha256: payloadSha, location: null } };
   const [, scope, short] = name.match(/^@([^/]+)\/(.+)$/);
   const seq = index.entries.length + 1;
+  const claimSeq = prior.length + 1;
   // Append-only: a superseding claim is a new record, never an overwrite.
-  const claimPath = path.join(root, 'private', 'claims', scope, short, `${seq}.json`);
+  const claimPath = path.join(treeRoot, 'private', 'claims', scope, short, `${claimSeq}.json`);
   fs.mkdirSync(path.dirname(claimPath), { recursive: true });
-  record.payload.location = path.relative(root, claimPath).split(path.sep).join('/');
+  record.payload.location = path.relative(treeRoot, claimPath).split(path.sep).join('/');
   fs.writeFileSync(claimPath, JSON.stringify(record, null, 2) + '\n');
 
-  const prev = seq > 1 ? chain(regDir)[seq - 2].hash : null;
+  const prev = seq > 1 ? chain(registryDir)[seq - 2].hash : null;
   const entry = { seq, prev, name, identity, claim: record.id, at };
   const full = { ...entry, hash: entryHash(entry) };
   index.entries.push({ name, identity, claim: record.id, at, seq });
-  fs.mkdirSync(regDir, { recursive: true });
-  fs.writeFileSync(path.join(regDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');
-  const ch = chain(regDir); ch.push(full);
-  fs.writeFileSync(path.join(regDir, 'chain.json'), JSON.stringify(ch, null, 2) + '\n');
+  fs.mkdirSync(registryDir, { recursive: true });
+  fs.writeFileSync(path.join(registryDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');
+  const ch = chain(registryDir); ch.push(full);
+  fs.writeFileSync(path.join(registryDir, 'chain.json'), JSON.stringify(ch, null, 2) + '\n');
   return { name, identity, claim: record.id, seq, path: record.payload.location };
 }
 
-function resolve(root, name) {
+function resolve(registryDir, name) {
   if (!NAME.test(name)) fail('this_name_invalid', `bad name: ${name}`);
-  const index = load(path.join(root, 'registry'));
+  const index = load(registryDir);
   const hits = index.entries.filter((e) => e.name === name);
   if (!hits.length) fail('this_registry_unreachable', `no claim for ${name}`);
   return hits[hits.length - 1];
 }
 
-function verify(root) {
-  const dir = path.join(root, 'registry');
-  const ch = chain(dir);
+function verify(registryDir) {
+  const ch = chain(registryDir);
   let prev = null;
   for (let i = 0; i < ch.length; i++) {
     const e = ch[i];
@@ -89,13 +92,13 @@ function verify(root) {
 }
 
 if (require.main === module) {
-  const [verb, a, b, c] = process.argv.slice(2);
+  const [verb, a, b, c, d] = process.argv.slice(2);
   const opt = (n) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : undefined; };
   try {
-    if (verb === 'claim') console.log(JSON.stringify(claim(a, b, c, { supersede: opt('--supersede'), claimant: opt('--claimant') }), null, 2));
+    if (verb === 'claim') console.log(JSON.stringify(claim(a, b, c, d, { supersede: opt('--supersede'), claimant: opt('--claimant') }), null, 2));
     else if (verb === 'resolve') console.log(JSON.stringify(resolve(a, b), null, 2));
     else if (verb === 'verify') console.log(JSON.stringify(verify(a), null, 2));
-    else { console.error('usage: registry.cjs claim|resolve|verify ...'); process.exit(2); }
+    else { console.error('usage: registry.cjs claim <registryDir> <treeRoot> <name> <proof> | resolve <registryDir> <name> | verify <registryDir>'); process.exit(2); }
   } catch (e) { console.error(`${e.code || 'this_schema_invalid'} ${e.message}`); process.exit(1); }
 }
 

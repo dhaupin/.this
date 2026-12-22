@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { validate } = require('./schema.cjs');
 const { lintRecord } = require('./secrets.cjs');
 const { bodySha } = require('./canonical.cjs');
+const { contentRoot } = require('./content-root.cjs');
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const STATES = ['public', 'staging', 'private', 'local'];
@@ -112,6 +113,7 @@ function doctor(root) {
   const ids = new Map();
   const idState = new Map();
   const refs = [];
+  const claims = [];
   for (const st of STATES) {
     const dir = path.join(root, st);
     if (!fs.existsSync(dir)) continue;
@@ -139,6 +141,7 @@ function doctor(root) {
       }
       if (!kinds[r.kind]) add('this_kind_undeclared', rel, `kind not declared: ${r.kind}`);
       for (const s of lintRecord(r)) add('this_secret_in_record', `${rel}#${s.path}`, s.reason);
+      if (r.kind === 'claim') claims.push({ rel, r });
       if (r.meta && r.kind === 'grant') {
         if (r.meta.revoked === true) add('this_grant_revoked', rel, 'grant is revoked');
         if (r.meta.expires && Date.parse(r.meta.expires) < Date.now()) add('this_grant_expired', rel, `grant expired at ${r.meta.expires}`);
@@ -173,6 +176,19 @@ function doctor(root) {
     if (!ids.has(id)) { add('this_ref_unresolved', rel, `ref target not found: ${id}`); continue; }
     if (idState.get(id) === 'staging' && state !== 'staging') {
       add('this_ref_staging', rel, `blessed record references staging: ${id}`);
+    }
+  }
+
+  if (claims.length) {
+    const identity = contentRoot(root);
+    // Only the head of each name's chain is a current claim; older claims record
+    // earlier identities and are history, not drift.
+    const superseded = new Set(claims.map((c) => c.r.meta && c.r.meta.supersedes).filter(Boolean));
+    for (const { rel, r } of claims) {
+      if (superseded.has(r.id)) continue;
+      if (r.meta && typeof r.meta.identity === 'string' && r.meta.identity !== identity) {
+        add('this_identity_drift', rel, `claim names ${r.meta.identity}, tree is ${identity}`);
+      }
     }
   }
 

@@ -345,17 +345,19 @@ A **name** is a claim layered on the identity: `@scope/name`. A tree without a c
 
 ### 15.3 The registry is an ordered claim list
 
-    registry/
+    registry/            the store; not inside the tree it names
       index.json     { "entries": [ { "name", "identity", "claim", "at", "seq" } ] }
       chain.json     seq / prev / hash, one per accepted claim
 
 It may live as a file in a repository, as its own repository, or behind a service. The spec defines the entry shape and the ordering rule; it hosts nothing.
 
+The store and the named tree are separate. The index and chain live in the store; the claim record lives in the named tree at `private/claims/<scope>/<name>/<seq>.json`, because a claim is a record of that tree. A registry must not write into the root of the tree it names: a root holds states, `util/` and the manifest (law 1), and a name is not a state.
+
 ### 15.4 Collision and drift
 
 - **First claim wins within a registry.** A second claim on a name is `this_name_taken` unless it supersedes with an accepted proof.
 - **Names are unique per registry, not globally.** A tree may be claimed in a private registry and a public one; a conflict between registries is visible, not resolved by the spec.
-- **Drift is detectable.** A tree whose content root no longer matches its claim is `this_identity_drift`; the claim does not silently follow.
+- **Drift is detectable.** A tree whose content root no longer matches the head claim for its name is `this_identity_drift`; the claim does not silently follow. A superseded claim records an earlier identity, so it is history, not drift.
 - **`this` is reserved** for the spec itself, in every registry.
 
 ### 15.5 Name syntax

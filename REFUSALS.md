@@ -7,7 +7,7 @@ Every refusal in `SPEC.md` §18, with one of two statuses and the reason.
 
 The rule this file exists to enforce: **a code is either thrown by code here, or it says who throws it.** Silence is not a status. `scripts/check-coverage.cjs` fails if a code is missing, duplicated, invented, or if an `implemented` row names a script that does not exist.
 
-Current: **20 implemented, 23 adopter-enforced, 43 total.**
+Current: **21 implemented, 22 adopter-enforced, 43 total.**
 
 | code | status | where | why |
 | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ Current: **20 implemented, 23 adopter-enforced, 43 total.**
 | `this_name_invalid` | implemented | scripts/registry.cjs | a claim name breaks the pattern |
 | `this_name_taken` | implemented | scripts/registry.cjs | a second claim without a valid supersede |
 | `this_claim_unproven` | implemented | scripts/registry.cjs | a proof kind the registry does not accept |
-| `this_identity_drift` | adopter | doctor, next pass | needs the claim index in the tree |
+| `this_identity_drift` | implemented | scripts/doctor.cjs | the head claim's meta.identity against the tree's content root |
 | `this_registry_unreachable` | implemented | scripts/registry.cjs | no claim for a name |
 | `this_claim_cycle` | implemented | scripts/registry.cjs | a supersede that does not name the current claim |
 | `this_secret_unresolved` | adopter | secret adapter | no resolver implementation yet |
@@ -61,4 +61,4 @@ An `implemented` row is a claim a stranger can check: run `node scripts/doctor.c
 
 ## The next pass
 
-The `doctor, next pass` rows are the cheapest remaining work: `this_record_missing`, `this_origin_drift`, `this_identity_drift`, and `this_escalation_scope`. Each is a file check with no runtime dependency, and each moves a row from `adopter` to `implemented` with a fixture. `this_secret_in_record` moved off this list when `scripts/secrets.cjs` landed; `this_ref_staging`, `this_dialect_reserved`, `this_role_unknown`, `this_grant_expired`, `this_grant_revoked` and `this_escalation_expired` already have.
+The `doctor, next pass` rows are the cheapest remaining work: `this_record_missing`, `this_origin_drift`, and `this_escalation_scope`. Each is a file check with no runtime dependency, and each moves a row from `adopter` to `implemented` with a fixture. `this_secret_in_record` moved off this list when `scripts/secrets.cjs` landed; `this_ref_staging`, `this_dialect_reserved`, `this_role_unknown`, `this_grant_expired`, `this_grant_revoked` and `this_escalation_expired` already have.

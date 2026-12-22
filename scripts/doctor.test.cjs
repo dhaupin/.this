@@ -8,6 +8,7 @@ const assert = require('assert');
 const doctor = path.join(__dirname, 'doctor.cjs');
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const run = (dir) => { try { execFileSync(process.execPath, [doctor, dir], { stdio: 'pipe' }); return 0; } catch (e) { return e.status; } };
+const out = (dir) => { try { return execFileSync(process.execPath, [doctor, dir], { stdio: 'pipe' }).toString(); } catch (e) { return (e.stdout || '').toString(); } };
 const mk = () => fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-'));
 const put = (d, rel, b) => { const p = path.join(d, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); };
 const manifest = (extra = {}) => JSON.stringify({ spec: '3.0.0',
@@ -132,6 +133,15 @@ const mkSchemaTree = () => {
   put(d, 'kinds/escalation.schema.json', realSchema('escalation.schema.json'));
   return d;
 };
+const claimTree = () => {
+  const d = mkSchemaTree();
+  put(d, 'this.json', JSON.stringify({ spec: '3.0.0', kinds: {
+    brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
+    tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' },
+    claim: { purpose: 'a name claimed for an identity', schema: 'kinds/claim.schema.json' } } }));
+  put(d, 'kinds/claim.schema.json', realSchema('claim.schema.json'));
+  return d;
+};
 const schemaRecord = (extra = {}) => JSON.stringify({ id: `sha256:${sha('sb')}:brain`,
   kind: 'brain', subject: 'one', producer: 'test', at: '2026-12-05T00:00:00Z',
   payload: { sha256: sha('sb'), location: 'private/k/sb.bin' },
@@ -178,14 +188,10 @@ assert.strictEqual(run(secretName), 1, 'a value under a name-shaped key must fai
 // A body-addressed record (claim, tombstone, receipt) hashes its own body, so the
 // doctor must re-canonicalise the body rather than hash the file bytes.
 const { bodySha } = require('./canonical.cjs');
-const bodyTree = mkSchemaTree();
-put(bodyTree, 'this.json', JSON.stringify({ spec: '3.0.0', kinds: {
-  brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
-  tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' },
-  claim: { purpose: 'a name claimed for an identity', schema: 'kinds/claim.schema.json' } } }));
-put(bodyTree, 'kinds/claim.schema.json', realSchema('claim.schema.json'));
+const { contentRoot } = require('./content-root.cjs');
+const bodyTree = claimTree();
 const claimRecord = { kind: 'claim', subject: '@dhaupin/keystone', producer: 'test',
-  at: '2026-12-05T00:00:00Z', meta: { identity: 'this:sha256:' + 'd'.repeat(64), claimant: 'dhaupin',
+  at: '2026-12-05T00:00:00Z', meta: { identity: contentRoot(bodyTree), claimant: 'dhaupin',
     proof: { kind: 'none', ref: null }, supersedes: null } };
 claimRecord.payload = { sha256: bodySha(claimRecord), location: 'private/claims/dhaupin/keystone/1.json' };
 claimRecord.id = `sha256:${claimRecord.payload.sha256}:claim`;
@@ -195,6 +201,18 @@ claimRecord.meta.claimant = 'mallory';
 put(bodyTree, claimRecord.payload.location, JSON.stringify(claimRecord));
 assert.strictEqual(run(bodyTree), 1, 'an edited claim body must be stale');
 
+// A claim whose identity no longer matches the tree is drift, even when its body
+// is internally consistent (so this is not this_stale).
+const driftTree = claimTree();
+const driftClaim = { kind: 'claim', subject: '@dhaupin/keystone', producer: 'test',
+  at: '2026-12-05T00:00:00Z', meta: { identity: 'this:sha256:' + '0'.repeat(64), claimant: 'dhaupin',
+    proof: { kind: 'none', ref: null }, supersedes: null } };
+driftClaim.payload = { sha256: bodySha(driftClaim), location: 'private/claims/dhaupin/keystone/1.json' };
+driftClaim.id = `sha256:${driftClaim.payload.sha256}:claim`;
+put(driftTree, driftClaim.payload.location, JSON.stringify(driftClaim));
+assert.strictEqual(run(driftTree), 1, 'a claim naming another identity must fail');
+assert.match(out(driftTree), /this_identity_drift/, 'the refusal must be this_identity_drift');
+
 // An absolute URI is bytes this tree does not hold. The doctor is offline, so it
 // must not report the payload as missing.
 const remotePayload = mkSchemaTree();
@@ -202,5 +220,5 @@ put(remotePayload, 'private/k/brain/one.json', schemaRecord({ payload: {
   sha256: sha('sb'), mediaType: 'image/svg+xml', location: 'https://example.com/keystone.svg' } }));
 assert.strictEqual(run(remotePayload), 0, 'a remote payload must not be called missing');
 
-for (const d of [clean, stale, undeclared, missingSchema, aliasOk, aliasMissing, aliasChain, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, remotePayload]) fs.rmSync(d, { recursive: true, force: true });
-console.log('DOCTOR TEST: PASS (24 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, remote payload)');
+for (const d of [clean, stale, undeclared, missingSchema, aliasOk, aliasMissing, aliasChain, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, driftTree, remotePayload]) fs.rmSync(d, { recursive: true, force: true });
+console.log('DOCTOR TEST: PASS (25 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, identity drift, remote payload)');

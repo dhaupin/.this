@@ -42,6 +42,8 @@ const claim = (extra = {}) => ({
 // The shipped schemas accept a conformant document - including our own manifest.
 assert.deepStrictEqual(errs(brainSchema, brain()), [], 'a realistic brain record must validate');
 assert.deepStrictEqual(errs(claimSchema, claim()), [], 'a realistic claim record must validate');
+assert.ok(errs(claimSchema, { ...claim(), meta: { ...claim().meta, identity: 'sha256:' + 'c'.repeat(64) } }).length,
+  'a claim identity without the this: prefix must fail');
 const grant = {
   id: 'sha256:' + 'e'.repeat(64) + ':grant',
   kind: 'grant',

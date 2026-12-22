@@ -11,12 +11,12 @@ Repo **`dhaupin/.this`** (local path `/workspace/family/this`), branch `staging`
 | surface | state |
 | --- | --- |
 | `SPEC.md` | 21 sections, 12 laws, 43 refusals, 3.0.0-rc1 |
-| `REFUSALS.md` | **20 implemented, 23 adopter-enforced**, guarded by `check-coverage.cjs` |
+| `REFUSALS.md` | **21 implemented, 22 adopter-enforced**, guarded by `check-coverage.cjs` |
 | `kinds/` | 11 JSON Schemas (10 kinds + manifest), draft 2020-12 |
 | `scripts/` | 7 guards, every one with must-fail cases |
 | CI | all guards + dogfood doctor + dogfood identity |
 | `.this/` | `DOCTOR: PASS (0 refusals)`, `this:sha256:489ee5e3...` |
-| issues | 18 open - #39 records the law-1 hole the registry exposed |
+| issues | 18 open - #39's store split landed; the root-entry refusal is still an owner call |
 
 Guards and what they prove:
 
@@ -43,11 +43,11 @@ Guards and what they prove:
 
 ## The honest metric
 
-**20 of 43 refusals are thrown by code here.** The other 23 say who throws them. The next jumps, in order of cost:
+**21 of 43 refusals are thrown by code here.** The other 22 say who throws them. The next jumps, in order of cost:
 
 1. `this_record_missing` - blocked on a definition ("what counts as an artifact"), and note it would make our own `boot/README.md` red today, which is the right outcome but needs the rule sharpened first.
 2. `this_escalation_scope` - the scope is `<verb>:<scope>` and the manifest already names states and taxonomy groups, so this is a file check.
-3. `this_origin_drift`, `this_identity_drift` - need #35 and a claim index the doctor can read; the root formula is now stable (claims are excluded), so the second half is unblocked.
+3. `this_origin_drift` - needs #35; the content-root half is now enforced as `this_identity_drift`.
 4. The rest are genuinely other repos' work: forges, write paths, profiles.
 
 ## The biggest correctness hole - closed 2026-12-21
