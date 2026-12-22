@@ -23,7 +23,7 @@ Nothing here is allowed to stay TBA silently: an area with no design is a hole i
 | registry | SPEC'D | §15 | TBA: subtree claims, index signing, discovery |
 | secrets | SPEC'D | §16 | value lint implemented (§16.2); TBA: secretRef placement, provider adapters |
 | permissions, roles, grants, escalations | SPEC'D | §17 | TBA: self-approval, escalation authorship, role scope |
-| refusal index | SPEC'D | §18 | 43 indexed, 43 referenced, guard green; 21 thrown here, 22 adopter-enforced |
+| refusal index | SPEC'D | §18 | 43 indexed, 43 referenced, guard green; 22 thrown here, 21 adopter-enforced |
 | non-goals, open questions | SPEC'D | §18-19 | - |
 
 ## The colleagues

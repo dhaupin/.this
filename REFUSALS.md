@@ -7,7 +7,7 @@ Every refusal in `SPEC.md` §18, with one of two statuses and the reason.
 
 The rule this file exists to enforce: **a code is either thrown by code here, or it says who throws it.** Silence is not a status. `scripts/check-coverage.cjs` fails if a code is missing, duplicated, invented, or if an `implemented` row names a script that does not exist.
 
-Current: **21 implemented, 22 adopter-enforced, 43 total.**
+Current: **22 implemented, 21 adopter-enforced, 43 total.**
 
 | code | status | where | why |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ Current: **21 implemented, 22 adopter-enforced, 43 total.**
 | `this_grant_revoked` | implemented | scripts/doctor.cjs | a grant record carries revoked: true |
 | `this_approval_missing` | adopter | promotion gate | a promotion with no approval record |
 | `this_escalation_expired` | implemented | scripts/doctor.cjs | an escalation expiry has passed |
-| `this_escalation_scope` | adopter | doctor, next pass | checkable from the manifest's taxonomy |
+| `this_escalation_scope` | implemented | scripts/doctor.cjs | the scope after the first `:` is a state, a namespace, or a declared taxonomy group |
 
 ## What "implemented" buys
 
@@ -61,4 +61,4 @@ An `implemented` row is a claim a stranger can check: run `node scripts/doctor.c
 
 ## The next pass
 
-The `doctor, next pass` rows are the cheapest remaining work: `this_record_missing`, `this_origin_drift`, and `this_escalation_scope`. Each is a file check with no runtime dependency, and each moves a row from `adopter` to `implemented` with a fixture. `this_secret_in_record` moved off this list when `scripts/secrets.cjs` landed; `this_ref_staging`, `this_dialect_reserved`, `this_role_unknown`, `this_grant_expired`, `this_grant_revoked` and `this_escalation_expired` already have.
+The `doctor, next pass` rows are the cheapest remaining work: `this_record_missing` and `this_origin_drift`. Each is a file check with no runtime dependency, and each moves a row from `adopter` to `implemented` with a fixture. `this_secret_in_record` moved off this list when `scripts/secrets.cjs` landed; `this_ref_staging`, `this_dialect_reserved`, `this_role_unknown`, `this_grant_expired`, `this_grant_revoked` and `this_escalation_expired` already have.

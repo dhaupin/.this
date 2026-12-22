@@ -82,6 +82,15 @@ function doctor(root) {
     if (RESERVED.has(id)) add('this_dialect_reserved', `this.json#dialects.${id}`, 'a dialect id may not take a reserved word');
   }
   const roles = new Set(Object.keys(m.roles || {}));
+  const groups = new Set(Array.isArray(m.taxonomy && m.taxonomy.groups) ? m.taxonomy.groups : []);
+  const NAMESPACE = /^@[a-z0-9][a-z0-9._-]{0,63}$/;
+  // A scope is a state, a namespace, or a declared taxonomy group - never a free
+  // string. A transition (staging->private) is two states.
+  const scopeOk = (s) => {
+    if (STATES.includes(s) || NAMESPACE.test(s) || groups.has(s)) return true;
+    const [from, to, ...rest] = s.split('->');
+    return rest.length === 0 && to !== undefined && STATES.includes(from) && STATES.includes(to);
+  };
 
   // Aliases: a symlink or a `.this-alias` pointer, read-only by default.
   // Depth is one - a target that is itself an alias is a configuration problem,
@@ -147,8 +156,16 @@ function doctor(root) {
         if (r.meta.expires && Date.parse(r.meta.expires) < Date.now()) add('this_grant_expired', rel, `grant expired at ${r.meta.expires}`);
         if (r.meta.role && roles.size && !roles.has(r.meta.role)) add('this_role_unknown', rel, `role not declared: ${r.meta.role}`);
       }
-      if (r.meta && r.kind === 'escalation' && r.meta.expires && Date.parse(r.meta.expires) < Date.now()) {
-        add('this_escalation_expired', rel, `escalation expired at ${r.meta.expires}`);
+      if (r.meta && r.kind === 'escalation') {
+        if (r.meta.expires && Date.parse(r.meta.expires) < Date.now()) {
+          add('this_escalation_expired', rel, `escalation expired at ${r.meta.expires}`);
+        }
+        if (typeof r.meta.scope === 'string') {
+          const i = r.meta.scope.indexOf(':');
+          if (i > -1 && !scopeOk(r.meta.scope.slice(i + 1))) {
+            add('this_escalation_scope', rel, `scope not declared: ${r.meta.scope.slice(i + 1)}`);
+          }
+        }
       }
       if (r.payload && r.payload.sha256) {
         const expected = `sha256:${r.payload.sha256}:${r.kind}`;

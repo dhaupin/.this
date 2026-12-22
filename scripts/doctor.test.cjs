@@ -122,6 +122,8 @@ put(expired_esc, 'private/k/escalation/e.json', JSON.stringify({ id: `sha256:${s
 put(expired_esc, 'private/k/e.bin', 'e');
 assert.strictEqual(run(expired_esc), 1, 'an expired escalation must fail');
 
+
+
 // Schema validation: the doctor now enforces kinds/*.schema.json, not a hand-rolled
 // subset. These cases use the real schemas, so a loosening of either would show up.
 const realSchema = (name) => fs.readFileSync(path.join(__dirname, '..', 'kinds', name), 'utf8');
@@ -142,6 +144,32 @@ const claimTree = () => {
   put(d, 'kinds/claim.schema.json', realSchema('claim.schema.json'));
   return d;
 };
+
+// A scope is a state, a namespace or a declared taxonomy group - never a free
+// string, so a typo cannot widen a waiver.
+const scopeManifest = (extra = {}) => JSON.stringify({ spec: '3.0.0', kinds: {
+  brain: { purpose: 'a brain', schema: 'kinds/brain.schema.json' },
+  tombstone: { purpose: 'a deletion', schema: 'kinds/tombstone.schema.json' },
+  escalation: { purpose: 'a scoped waiver', schema: 'kinds/escalation.schema.json' } }, ...extra });
+const escalation = (scope, tag) => JSON.stringify({ id: `sha256:${sha(tag)}:escalation`,
+  kind: 'escalation', subject: tag, producer: 't', at: '2026-12-01T00:00:00Z',
+  payload: { sha256: sha(tag), location: `private/k/${tag}.bin` },
+  meta: { scope, reason: 'x', by: 'd', expires: '2099-01-01T00:00:00Z' } });
+
+const scopeOkTree = mkSchemaTree();
+put(scopeOkTree, 'this.json', scopeManifest({ taxonomy: { groups: ['dev'] } }));
+put(scopeOkTree, 'private/k/escalation/e1.json', escalation('put:dev', 'e1'));
+put(scopeOkTree, 'private/k/escalation/e2.json', escalation('promote:staging->private', 'e2'));
+put(scopeOkTree, 'private/k/escalation/e3.json', escalation('put:@dhaupin', 'e3'));
+for (const t of ['e1', 'e2', 'e3']) put(scopeOkTree, `private/k/${t}.bin`, t);
+assert.strictEqual(run(scopeOkTree), 0, 'a state, a transition, a namespace and a declared group are valid scopes');
+
+const scopeBadTree = mkSchemaTree();
+put(scopeBadTree, 'this.json', scopeManifest({ taxonomy: { groups: ['dev'] } }));
+put(scopeBadTree, 'private/k/escalation/e4.json', escalation('put:stagng', 'e4'));
+put(scopeBadTree, 'private/k/e4.bin', 'e4');
+assert.strictEqual(run(scopeBadTree), 1, 'an undeclared scope must fail');
+assert.match(out(scopeBadTree), /this_escalation_scope/, 'the refusal must be this_escalation_scope');
 const schemaRecord = (extra = {}) => JSON.stringify({ id: `sha256:${sha('sb')}:brain`,
   kind: 'brain', subject: 'one', producer: 'test', at: '2026-12-05T00:00:00Z',
   payload: { sha256: sha('sb'), location: 'private/k/sb.bin' },
@@ -220,5 +248,5 @@ put(remotePayload, 'private/k/brain/one.json', schemaRecord({ payload: {
   sha256: sha('sb'), mediaType: 'image/svg+xml', location: 'https://example.com/keystone.svg' } }));
 assert.strictEqual(run(remotePayload), 0, 'a remote payload must not be called missing');
 
-for (const d of [clean, stale, undeclared, missingSchema, aliasOk, aliasMissing, aliasChain, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, driftTree, remotePayload]) fs.rmSync(d, { recursive: true, force: true });
-console.log('DOCTOR TEST: PASS (25 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, identity drift, remote payload)');
+for (const d of [clean, stale, undeclared, missingSchema, aliasOk, aliasMissing, aliasChain, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, driftTree, scopeOkTree, scopeBadTree, remotePayload]) fs.rmSync(d, { recursive: true, force: true });
+console.log('DOCTOR TEST: PASS (27 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, identity drift, escalation scope ok/bad, remote payload)');
