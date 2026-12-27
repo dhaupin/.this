@@ -47,6 +47,11 @@
     "recipe": {
       "purpose": "a template a forge understands",
       "schema": "kinds/recipe.schema.json"
+    },
+    "keystone": {
+      "purpose": "a plaintext, multi-file keystone",
+      "schema": "kinds/keystone.schema.json",
+      "mediaType": "text/markdown"
     }
   },
   "dialects": {

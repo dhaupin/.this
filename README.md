@@ -47,6 +47,8 @@ Check it:
 
 `tombstone` is required in every tree, because deletion has to be recordable. Every other kind you declare needs a schema: copy a shipped one, or write your own and point the manifest at it.
 
+If the memory is plaintext markdown rather than a packed image, declare `keystone` instead of `brain` and point its record at the directory: `kinds/README.md` has the shape, the hash rule, and the filename mapping.
+
 Adopt an existing directory without moving it, instead of creating `private/keystone` above:
 
     ln -s ../../models/public/keystone .this/private/keystone

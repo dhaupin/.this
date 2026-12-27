@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `kinds/keystone.schema.json` and `kinds/README.md`: a kind for a plaintext, multi-file keystone, so a
+  brain that is a directory of markdown can be recorded by content (per-file `sha256` in `meta.files`,
+  `payload.sha256` over the canonical file list) instead of being packed into a `brain` image. The README
+  names the choice: edit it in a pull request, it is a keystone; attach it, it is a brain.
+- The filename mapping between the keystone's four jobs and other brain formats, marked non-normative.
+
 ## [3.0.0-rc1] - 2026-12-05
 
 The rewrite. 0.2 is abandoned, not migrated: the spec keeps the folder name and nothing else.
