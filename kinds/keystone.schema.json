@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "subject",
+    "producer",
+    "at",
+    "payload",
+    "meta"
+  ],
+  "title": "keystone",
+  "description": "a plaintext, multi-file keystone (identity, scope, guidance, chain) recorded by content",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]+:[a-z]+$"
+    },
+    "kind": {
+      "const": "keystone"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "sha256",
+        "location"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "description": "sha256 over the canonical file list: for each file in path order, 'path\\0sha256\\n'"
+        },
+        "mediaType": {
+          "type": "string",
+          "default": "text/markdown"
+        },
+        "location": {
+          "type": "string",
+          "description": "the keystone directory, relative to the .this/ root"
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": [
+        "files"
+      ],
+      "properties": {
+        "encrypted": {
+          "type": "boolean",
+          "default": false
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rel",
+          "id"
+        ],
+        "properties": {
+          "rel": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}
