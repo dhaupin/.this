@@ -227,6 +227,11 @@ function doctor(root) {
           else if (path.resolve(loc) === path.resolve(file)) {
             // The payload is the record's own body (claim, tombstone, receipt).
             if (bodySha(r) !== r.payload.sha256) add('this_stale', rel, 'record body no longer matches payload.sha256');
+          } else if (fs.statSync(loc).isDirectory()) {
+            // A kind may address a directory as its payload - a keystone of markdown
+            // files (kinds/keystone.schema.json) instead of one packed image. There is
+            // no single byte stream to hash, so the shape and the per-file hashes belong
+            // to the kind's schema. The doctor only refuses a path that is not there.
           } else if (sha(fs.readFileSync(loc)) !== r.payload.sha256) {
             add('this_stale', rel, 'payload no longer matches payload.sha256');
           }

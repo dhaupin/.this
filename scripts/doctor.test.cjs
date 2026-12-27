@@ -314,5 +314,17 @@ assert.strictEqual(run(writerBad), 1, 'a record from another tool must fail');
 assert.match(out(writerBad), /this_writer_mismatch/, 'the refusal must be this_writer_mismatch');
 
 
-for (const d of [clean, stale, undeclared, missingSchema, aliasOk.base, aliasMissing.base, aliasChain.base, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, driftTree, scopeOkTree, scopeBadTree, remotePayload, rootOk, rootDeclared, rootBad, nestedOk, nestedBad, nestedClaim, writerOk, writerSlash, writerBad]) fs.rmSync(d, { recursive: true, force: true });
-console.log('DOCTOR TEST: PASS (36 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, identity drift, escalation scope ok/bad, remote payload, root carrier ok/declared/bad, nested alias/reference/missing, writer ok/slash/bad)');
+
+const dirPayload = mkTree({ kinds: {
+  brain: { purpose: 'a brain', schema: 'util/kinds/brain.schema.json' },
+  tombstone: { purpose: 'a deletion', schema: 'util/kinds/tombstone.schema.json' },
+  keystone: { purpose: 'a plaintext keystone', schema: 'util/kinds/brain.schema.json' } } });
+put(dirPayload, 'private/k/keystone/one.json', JSON.stringify({
+  id: `sha256:${sha('x')}:keystone`, kind: 'keystone', subject: 'one', producer: 'test',
+  at: '2026-12-05T00:00:00Z', payload: { sha256: sha('x'), location: 'private/k/one' },
+  meta: { encrypted: false, files: [{ path: 'identity.md', sha256: sha('i') }] } }));
+put(dirPayload, 'private/k/one/identity.md', 'i');
+assert.strictEqual(run(dirPayload), 0, 'a directory payload must not crash the doctor');
+
+for (const d of [clean, stale, undeclared, missingSchema, aliasOk.base, aliasMissing.base, aliasChain.base, stale_ref, reserved_dialect, expired_grant, revoked_grant, unknown_role, expired_esc, schemaOk, schemaMissingMeta, schemaExtraField, badManifest, secretOk, secretPrefix, secretName, bodyTree, driftTree, scopeOkTree, scopeBadTree, remotePayload, rootOk, rootDeclared, rootBad, nestedOk, nestedBad, nestedClaim, writerOk, writerSlash, writerBad, dirPayload]) fs.rmSync(d, { recursive: true, force: true });
+console.log('DOCTOR TEST: PASS (36 cases: clean, stale, undeclared, missing schema, unreadable=2, alias ok/missing/chain, ref into staging, reserved dialect, expired grant, revoked grant, unknown role, expired escalation, schema ok/missing requirement/extra field/manifest, secret ref ok/prefix/name, body-addressed ok/tampered, identity drift, escalation scope ok/bad, remote payload, root carrier ok/declared/bad, nested alias/reference/missing, writer ok/slash/bad, directory payload)');
